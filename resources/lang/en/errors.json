@@ -1,0 +1,12 @@
+{
+  "E_ROUTE_NOT_FOUND": "Not found",
+  "E_TENANT_NOT_FOUND": "Company not found",
+  "E_TENANT_INACTIVE": "This company account is inactive. Please contact support.",
+  "E_INVALID_PLATFORM_KEY": "Invalid platform admin key",
+  "E_INVALID_CREDENTIALS": "Invalid email or password",
+  "E_ACCOUNT_DISABLED": "Your account is disabled, please contact your admin",
+  "E_TOO_MANY_LOGIN_ATTEMPTS": "Too many failed login attempts. Please try again in {minutes, plural, one {# minute} other {# minutes}}.",
+  "E_UNAUTHORIZED_ACCESS": "Please log in to continue",
+  "E_AUTHORIZATION_FAILURE": "You don't have permission to do this",
+  "E_TOO_MANY_REQUESTS": "Too many requests. Please wait a moment and try again."
+}

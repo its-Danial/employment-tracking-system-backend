@@ -1,4 +1,4 @@
-import { ExceptionHandler, HttpContext } from '@adonisjs/core/http'
+import { ExceptionHandler, type HttpContext } from '@adonisjs/core/http'
 import app from '@adonisjs/core/services/app'
 
 export default class HttpExceptionHandler extends ExceptionHandler {

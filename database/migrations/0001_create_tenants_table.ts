@@ -6,7 +6,7 @@ export default class extends BaseSchema {
 
   async up() {
     this.schema.createTable(this.tableName, (table) => {
-      table.uuid('id').primary().defaultTo(this.raw('uuid_generate_v4()'))
+      table.uuid('uuid').primary().defaultTo(this.raw('gen_random_uuid()'))
 
       table.string('name').notNullable().unique()
       table.string('subdomain').notNullable().unique()
@@ -20,8 +20,8 @@ export default class extends BaseSchema {
       table.string('tagline').nullable()
       table.text('description').nullable()
 
-      table.timestamp('created_at')
-      table.timestamp('updated_at')
+      table.timestamp('created_at').notNullable()
+      table.timestamp('updated_at').notNullable()
     })
   }
 

@@ -5,8 +5,8 @@ export default class extends BaseSchema {
 
   async up() {
     this.schema.createTable(this.tableName, (table) => {
-      table.uuid('id').primary().defaultTo(this.raw('uuid_generate_v4()'))
-      table.uuid('tenant_id').references('id').inTable('tenants').notNullable()
+      table.uuid('uuid').primary().defaultTo(this.raw('gen_random_uuid()'))
+      table.uuid('tenant_uuid').references('uuid').inTable('tenants').notNullable().index()
 
       table.string('name').notNullable()
       table.string('contact_phone').nullable()
@@ -17,8 +17,8 @@ export default class extends BaseSchema {
       table.text('notes').nullable()
       table.boolean('is_active').defaultTo(true).notNullable()
 
-      table.timestamp('created_at')
-      table.timestamp('updated_at')
+      table.timestamp('created_at').notNullable()
+      table.timestamp('updated_at').notNullable()
     })
   }
 

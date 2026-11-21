@@ -1,19 +1,21 @@
 import factory from '@adonisjs/lucid/factories'
-import { USER_ROLES } from '#constants/user/role'
-import Tenant from '#models/tenant'
 import User from '#models/user'
 
+export const USER_FACTORY_PASSWORD = 'Password@123'
+
+/**
+ * `tenantUuid` (and usually `roleUuid`) must be merged in, e.g. `UserFactory.merge({ tenantUuid })`
+ */
 export const UserFactory = factory
   .define(User, async ({ faker }) => {
-    const tenant = await Tenant.findByOrFail('subdomain', 'localhost')
-
     return {
-      tenantId: tenant.id,
       fullName: faker.person.fullName(),
       email: faker.internet.email().toLowerCase(),
-      password: 'password',
-      role: USER_ROLES.user,
-      isActive: faker.datatype.boolean(),
+      password: USER_FACTORY_PASSWORD,
+      isActive: true,
     }
+  })
+  .state('inactive', (user) => {
+    user.isActive = false
   })
   .build()

@@ -5,15 +5,23 @@ export default class extends BaseSchema {
 
   async up() {
     this.schema.createTable(this.tableName, (table) => {
-      table.uuid('id').primary().defaultTo(this.raw('uuid_generate_v4()'))
-      table.uuid('tokenable_id').notNullable().references('id').inTable('users').onDelete('CASCADE')
+      // Column names in this table are fixed by @adonisjs/auth (it queries `id` and `tokenable_id`),
+      // so it's the one table that doesn't follow our `uuid` naming
+      table.uuid('id').primary().defaultTo(this.raw('gen_random_uuid()'))
+      table
+        .uuid('tokenable_id')
+        .notNullable()
+        .references('uuid')
+        .inTable('users')
+        .onDelete('CASCADE')
+        .index()
 
       table.string('type').notNullable()
       table.string('name').nullable()
       table.string('hash').notNullable()
       table.text('abilities').notNullable()
-      table.timestamp('created_at')
-      table.timestamp('updated_at')
+      table.timestamp('created_at').notNullable()
+      table.timestamp('updated_at').notNullable()
       table.timestamp('last_used_at').nullable()
       table.timestamp('expires_at').nullable()
     })

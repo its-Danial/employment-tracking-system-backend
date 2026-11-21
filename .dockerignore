@@ -1,0 +1,12 @@
+# Keep secrets, local data and build output out of the image
+node_modules
+build
+tmp
+storage
+.env
+.env.*
+!.env.example
+.git
+.github
+coverage
+deploy/.env

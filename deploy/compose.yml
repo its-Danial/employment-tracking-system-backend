@@ -1,0 +1,87 @@
+# Runs everything on one machine: Postgres, the API twice (demo and staging) and Caddy serving
+# the app. Clone the backend and frontend repos side by side, then from this folder:
+#
+#   ./setup-env.sh            # once: creates .env with random secrets
+#   docker compose up -d --build
+#
+# See README.md in this folder for hosts, demo data and backups.
+
+x-api: &api
+  build: ..
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+  environment: &api-env
+    TZ: UTC
+    LOG_LEVEL: info
+    DB_HOST: db
+    DB_PORT: 5432
+    DB_USER: ets
+    DB_PASSWORD: ${POSTGRES_PASSWORD:?run ./setup-env.sh first}
+    LIMITER_STORE: database
+    DRIVE_DISK: fs
+    MONITORING_SECRET: ${MONITORING_SECRET:-}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ets
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./setup-env.sh first}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ets']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Sample companies and candidates, can be wiped and reloaded at any time
+  api-demo:
+    <<: *api
+    environment:
+      <<: *api-env
+      DB_DATABASE: ets_demo
+      APP_KEY: ${DEMO_APP_KEY:?run ./setup-env.sh first}
+      APP_URL: ${DEMO_APP_URL}
+      DEMO_MODE: 'true'
+    volumes:
+      - demo-storage:/app/storage
+
+  # Works like production: starts empty, companies are created on the /platform page
+  api-staging:
+    <<: *api
+    environment:
+      <<: *api-env
+      DB_DATABASE: ets_staging
+      APP_KEY: ${STAGING_APP_KEY:?run ./setup-env.sh first}
+      APP_URL: ${STAGING_APP_URL}
+      PLATFORM_ADMIN_KEY: ${STAGING_PLATFORM_ADMIN_KEY}
+    volumes:
+      - staging-storage:/app/storage
+
+  web:
+    build: ../../frontend
+    restart: unless-stopped
+    depends_on: [api-demo, api-staging]
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+    environment:
+      DEMO_HOSTS: ${DEMO_HOSTS}
+      STAGING_HOSTS: ${STAGING_HOSTS}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  demo-storage:
+  staging-storage:
+  caddy-data:
+  caddy-config:

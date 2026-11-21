@@ -1,0 +1,66 @@
+import { inject } from '@adonisjs/core'
+import type { HttpContext } from '@adonisjs/core/http'
+import type Candidate from '#models/candidate'
+import { PaymentService } from '#services/payment_service'
+import type { SuccessResponse } from '#shared/api'
+import type { CandidateLedger, PaymentTotals } from '#shared/entities'
+import PaymentTransformer from '#transformers/payment_transformer'
+import {
+  candidatePaymentsValidator,
+  createPaymentValidator,
+  deletePaymentValidator,
+  listPaymentsValidator,
+  paymentTotalsValidator,
+} from '#validators/payment_validator'
+
+@inject()
+export default class PaymentsController {
+  constructor(protected paymentService: PaymentService) {}
+
+  /** Every entry of the company, filtered and paginated */
+  async index({ request, serialize }: HttpContext) {
+    const {
+      page = 1,
+      perPage = 20,
+      ...filters
+    } = await request.validateUsing(listPaymentsValidator)
+    const payments = await this.paymentService.paginate(filters, page, perPage)
+    return serialize(PaymentTransformer.paginate(payments.all(), payments.getMeta()))
+  }
+
+  /** Totals for the same filters as `index`, across all pages */
+  async totals({ request }: HttpContext): Promise<SuccessResponse<PaymentTotals>> {
+    const filters = await request.validateUsing(paymentTotalsValidator)
+    return { data: await this.paymentService.filteredTotals(filters) }
+  }
+
+  async candidateLedger({ request }: HttpContext) {
+    const { params } = await request.validateUsing(candidatePaymentsValidator)
+    return this.ledger(params.uuid)
+  }
+
+  async store({ request, response }: HttpContext) {
+    const payload = await request.validateUsing(createPaymentValidator)
+    await this.paymentService.record(payload)
+    response.status(201)
+    return this.ledger(payload.params.uuid)
+  }
+
+  async destroy({ request }: HttpContext) {
+    const { params } = await request.validateUsing(deletePaymentValidator)
+    await this.paymentService.delete(params.uuid, params.paymentUuid)
+    return this.ledger(params.uuid)
+  }
+
+  private async ledger(
+    candidateUuid: Candidate['uuid']
+  ): Promise<SuccessResponse<CandidateLedger>> {
+    const { entries, totals } = await this.paymentService.getCandidateLedger(candidateUuid)
+    return {
+      data: {
+        entries: entries.map((entry) => new PaymentTransformer(entry).toObject()),
+        totals,
+      },
+    }
+  }
+}

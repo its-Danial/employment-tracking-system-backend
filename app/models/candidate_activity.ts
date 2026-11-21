@@ -5,18 +5,18 @@ import { beforeCreate, belongsTo, column } from '@adonisjs/lucid/orm'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import BaseTenantModel from '#models/base/base_tenant_model'
 import Candidate from '#models/candidate'
-import type User from '#models/user'
-import type { CandidateActivityType } from '#types/candidate/index'
+import User from '#models/user'
+import type { CandidateActivityType } from '#shared/candidate'
 
 export default class CandidateActivity extends BaseTenantModel {
   @column({ isPrimary: true })
-  declare id: UUID
+  declare uuid: UUID
 
   @column()
-  declare candidateId: Candidate['id']
+  declare candidateUuid: Candidate['uuid']
 
   @column()
-  declare performedBy: User['id'] // auto assigned
+  declare performedByUuid: User['uuid'] // auto assigned
 
   @column()
   declare activityType: CandidateActivityType
@@ -38,10 +38,15 @@ export default class CandidateActivity extends BaseTenantModel {
 
   @beforeCreate()
   static assignPerformedBy(candidateActivity: CandidateActivity) {
+    // Seeders and background jobs set performedByUuid explicitly, as there is no HTTP context
+    if (candidateActivity.performedByUuid) return
     const { auth } = HttpContext.getOrFail()
-    candidateActivity.performedBy = auth.user!.id
+    candidateActivity.performedByUuid = auth.getUserOrFail().uuid
   }
 
   @belongsTo(() => Candidate)
   declare candidate: BelongsTo<typeof Candidate>
+
+  @belongsTo(() => User, { foreignKey: 'performedByUuid' })
+  declare performedBy: BelongsTo<typeof User>
 }

@@ -5,15 +5,14 @@ import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import BaseTenantModel from '#models/base/base_tenant_model'
 import Company from '#models/company'
 import ContractVisa from '#models/contract_visa'
-import Trade from '#models/trade'
-import { type ContractStatus } from '#types/contract/index'
+import { type ContractStatus } from '#shared/contract'
 
 export default class Contract extends BaseTenantModel {
   @column({ isPrimary: true })
-  declare id: UUID
+  declare uuid: UUID
 
   @column()
-  declare companyId: Company['id']
+  declare companyUuid: Company['uuid']
 
   @column()
   declare contractNumber: string
@@ -44,7 +43,4 @@ export default class Contract extends BaseTenantModel {
 
   @hasMany(() => ContractVisa)
   declare visas: HasMany<typeof ContractVisa>
-
-  @hasMany(() => Trade)
-  declare trades: HasMany<typeof Trade>
 }

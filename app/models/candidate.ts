@@ -1,22 +1,37 @@
 import { DateTime } from 'luxon'
 import type { UUID } from 'node:crypto'
-import { belongsTo, column } from '@adonisjs/lucid/orm'
-import type { BelongsTo } from '@adonisjs/lucid/types/relations'
+import { beforeSave, belongsTo, column, computed, hasMany, scope } from '@adonisjs/lucid/orm'
+import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
+import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import Agent from '#models/agent'
 import BaseTenantModel from '#models/base/base_tenant_model'
+import CandidateActivity from '#models/candidate_activity'
+import CandidateDocument from '#models/candidate_document'
+import CandidatePayment from '#models/candidate_payment'
 import ContractVisa from '#models/contract_visa'
-import type { CandidateMedicalStatus, CandidateVisaStatus } from '#types/candidate/index'
+import {
+  CANDIDATE_MEDICAL_STATUS,
+  CANDIDATE_STAGE,
+  CANDIDATE_STEP,
+  CANDIDATE_VISA_STATUS,
+  type CandidateMedicalStatus,
+  type CandidateStage,
+  type CandidateStep,
+  type CandidateVisaStatus,
+} from '#shared/candidate'
+import { encrypted, lookupHash } from '#utils/sensitive_data'
 
 export default class Candidate extends BaseTenantModel {
   @column({ isPrimary: true })
-  declare id: UUID
+  declare uuid: UUID
 
   @column()
-  declare contractVisaId: ContractVisa['id'] | null
+  declare contractVisaUuid: ContractVisa['uuid'] | null
 
   @column()
-  declare agentId: Agent['id'] | null
+  declare agentUuid: Agent['uuid'] | null
 
+  // Personal information
   @column()
   declare name: string
 
@@ -26,56 +41,73 @@ export default class Candidate extends BaseTenantModel {
   @column.date()
   declare dateOfBirth: DateTime
 
-  @column()
+  // Encrypted at rest. Search and uniqueness use the *Hash columns, kept in sync below.
+  @column(encrypted)
   declare passportNumber: string
 
-  @column()
+  @column({ serializeAs: null })
+  declare passportNumberHash: string
+
+  @column(encrypted)
   declare cnicNumber: string
 
-  // Medical test results
+  @column({ serializeAs: null })
+  declare cnicNumberHash: string
+
+  @column(encrypted)
+  declare phoneNumber: string | null
+
+  @column()
+  declare stage: CandidateStage
+
+  // Medical
   @column()
   declare medicalStatus: CandidateMedicalStatus
 
   @column.date()
   declare medicalDate: DateTime | null
 
-  // E-Number
+  // E-Number (issued when set)
   @column()
   declare eNumber: string | null
-
-  @column()
-  declare eNumberIssued: boolean
 
   @column.date()
   declare eNumberApplicationDate: DateTime | null
 
-  // Dropbox submission
-  @column()
-  declare dropboxSubmitted: boolean
-
+  // Dropbox (submitted when the date is set)
   @column.date()
   declare dropboxSubmissionDate: DateTime | null
 
-  // Visa status
+  // Visa
   @column()
   declare visaStatus: CandidateVisaStatus
 
   @column.date()
   declare visaIssuedDate: DateTime | null
 
-  // Flight information
+  // Protector of Emigrants
+  @column.date()
+  declare protectorDate: DateTime | null
+
+  @column()
+  declare protectorRegistrationNumber: string | null
+
+  @column()
+  declare insurancePolicyNumber: string | null
+
+  // Flight
   @column.date()
   declare flightDate: DateTime | null
 
   @column()
   declare flightNumber: string | null
 
-  @column()
-  declare hasTraveled: boolean
-
   // File delivery
   @column.date()
   declare fileDeliveredDate: DateTime | null
+
+  @column()
+  declare notes: string | null
 
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -84,8 +116,67 @@ export default class Candidate extends BaseTenantModel {
   declare updatedAt: DateTime
 
   @belongsTo(() => ContractVisa)
-  declare contractVisa: BelongsTo<typeof ContractVisa> | null
+  declare contractVisa: BelongsTo<typeof ContractVisa>
 
   @belongsTo(() => Agent)
-  declare agent: BelongsTo<typeof Agent> | null
+  declare agent: BelongsTo<typeof Agent>
+
+  @hasMany(() => CandidateActivity)
+  declare activities: HasMany<typeof CandidateActivity>
+
+  @hasMany(() => CandidateDocument)
+  declare documents: HasMany<typeof CandidateDocument>
+
+  @hasMany(() => CandidatePayment)
+  declare payments: HasMany<typeof CandidatePayment>
+
+  @beforeSave()
+  static syncLookupHashes(candidate: Candidate) {
+    if (candidate.$dirty.passportNumber) {
+      candidate.passportNumberHash = lookupHash(candidate.passportNumber)
+    }
+    if (candidate.$dirty.cnicNumber) candidate.cnicNumberHash = lookupHash(candidate.cnicNumber)
+  }
+
+  /**
+   * What can be recorded next. A failed medical or rejected visa repeats that step, so a re-test
+   * or a new application can be recorded.
+   */
+  @computed()
+  get nextStep(): CandidateStep | null {
+    switch (this.stage) {
+      case CANDIDATE_STAGE.registered:
+        return CANDIDATE_STEP.medical
+      case CANDIDATE_STAGE.medical:
+        return this.medicalStatus === CANDIDATE_MEDICAL_STATUS.fit
+          ? CANDIDATE_STEP.eNumberApplication
+          : CANDIDATE_STEP.medical
+      case CANDIDATE_STAGE.eNumber:
+        return this.eNumber ? CANDIDATE_STEP.dropbox : CANDIDATE_STEP.eNumberIssue
+      case CANDIDATE_STAGE.dropbox:
+        return CANDIDATE_STEP.visa
+      case CANDIDATE_STAGE.visa:
+        return this.visaStatus === CANDIDATE_VISA_STATUS.issued
+          ? CANDIDATE_STEP.protector
+          : CANDIDATE_STEP.visa
+      case CANDIDATE_STAGE.protector:
+        return CANDIDATE_STEP.flight
+      case CANDIDATE_STAGE.ticketed:
+        return CANDIDATE_STEP.departure
+      default:
+        return null
+    }
+  }
+
+  /**
+   * Loads what lists show next to a candidate: their agent, and the visa they are placed on
+   * with its trade, contract and employer
+   */
+  static withPlacement = scope((query: ModelQueryBuilderContract<typeof Candidate>) => {
+    query
+      .preload('agent')
+      .preload('contractVisa', (visa) =>
+        visa.preload('trade').preload('contract', (contract) => contract.preload('company'))
+      )
+  })
 }

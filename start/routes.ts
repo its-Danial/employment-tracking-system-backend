@@ -3,52 +3,190 @@
 | Routes file
 |--------------------------------------------------------------------------
 |
-| The routes file is used for defining the HTTP routes.
+| Two areas:
+| - Company (tenant) routes: everything the app uses. Wrapped in `middleware.tenant()`.
+|   Every authenticated route declares the permission it requires via `middleware.can()`.
+| - Platform routes: managing companies, protected by the platform admin key.
 |
 */
+import { safeEqual } from '@adonisjs/core/helpers'
 import router from '@adonisjs/core/services/router'
+import { PERMISSIONS } from '#shared/permissions'
+import env from '#start/env'
 import { middleware } from '#start/kernel'
+import { authThrottle, platformThrottle, registerThrottle } from '#start/limiter'
 
+const HealthChecksController = () => import('#controllers/health_checks_controller')
 const AuthController = () => import('#controllers/auth_controller')
 const TenantsController = () => import('#controllers/tenants_controller')
 const UsersController = () => import('#controllers/users_controller')
 const TradesController = () => import('#controllers/trades_controller')
+const DashboardController = () => import('#controllers/dashboard_controller')
+const CandidatesController = () => import('#controllers/candidates_controller')
+const CandidateDocumentsController = () => import('#controllers/candidate_documents_controller')
+const CompaniesController = () => import('#controllers/companies_controller')
+const ContractsController = () => import('#controllers/contracts_controller')
+const AgentsController = () => import('#controllers/agents_controller')
+const PaymentsController = () => import('#controllers/payments_controller')
+const PlatformTenantsController = () => import('#controllers/platform/tenants_controller')
 
-// Auth
+/*
+|--------------------------------------------------------------------------
+| Company (tenant) routes
+|--------------------------------------------------------------------------
+*/
 router
   .group(() => {
-    router.post('register', [AuthController, 'register'])
-    router.post('login', [AuthController, 'login'])
-    router.post('logout', [AuthController, 'logout']).use(middleware.auth())
-  })
-  .prefix('auth')
+    // Auth
+    router
+      .group(() => {
+        router.post('register', [AuthController, 'register']).use([authThrottle, registerThrottle])
+        router.post('login', [AuthController, 'login']).use(authThrottle)
+        router
+          .group(() => {
+            router.get('me', [AuthController, 'me'])
+            router.post('logout', [AuthController, 'logout'])
+          })
+          .use(middleware.auth())
+      })
+      .prefix('auth')
 
-// Users
+    // Users
+    router
+      .group(() => {
+        router.get('/', [UsersController, 'index']).use(middleware.can(PERMISSIONS.users.view))
+        router.get('/:uuid', [UsersController, 'show']).use(middleware.can(PERMISSIONS.users.view))
+        router
+          .put('/:uuid', [UsersController, 'update'])
+          .use(middleware.can(PERMISSIONS.users.update))
+        router
+          .delete('/:uuid', [UsersController, 'destroy'])
+          .use(middleware.can(PERMISSIONS.users.delete))
+      })
+      .prefix('users')
+      .use(middleware.auth())
+
+    // Trades
+    router
+      .group(() => {
+        router.get('/', [TradesController, 'index']).use(middleware.can(PERMISSIONS.trades.view))
+        router
+          .get('/:uuid', [TradesController, 'show'])
+          .use(middleware.can(PERMISSIONS.trades.view))
+        router
+          .put('/:uuid', [TradesController, 'update'])
+          .use(middleware.can(PERMISSIONS.trades.update))
+        router
+          .delete('/:uuid', [TradesController, 'destroy'])
+          .use(middleware.can(PERMISSIONS.trades.delete))
+      })
+      .prefix('trades')
+      .use(middleware.auth())
+
+    // Dashboard, candidates and the records they link to
+    router
+      .group(() => {
+        router
+          .get('dashboard', [DashboardController, 'show'])
+          .use(middleware.can(PERMISSIONS.dashboard.view))
+        router
+          .get('candidates', [CandidatesController, 'index'])
+          .use(middleware.can(PERMISSIONS.candidates.view))
+        router
+          .get('candidates/filter-options', [CandidatesController, 'filterOptions'])
+          .use(middleware.can(PERMISSIONS.candidates.view))
+        router
+          .get('candidates/form-options', [CandidatesController, 'formOptions'])
+          .use(middleware.can(PERMISSIONS.candidates.view))
+        router
+          .get('candidates/:uuid', [CandidatesController, 'show'])
+          .use(middleware.can(PERMISSIONS.candidates.view))
+        router
+          .post('candidates', [CandidatesController, 'store'])
+          .use(middleware.can(PERMISSIONS.candidates.create))
+        router
+          .put('candidates/:uuid', [CandidatesController, 'update'])
+          .use(middleware.can(PERMISSIONS.candidates.update))
+        router
+          .post('candidates/:uuid/steps', [CandidatesController, 'recordStep'])
+          .use(middleware.can(PERMISSIONS.candidates.update))
+        // Documents are encrypted in storage and only served here, after these checks
+        router
+          .post('candidates/:uuid/documents', [CandidateDocumentsController, 'store'])
+          .use(middleware.can(PERMISSIONS.candidates.update))
+        router
+          .get('candidates/:uuid/documents/:documentUuid/download', [
+            CandidateDocumentsController,
+            'download',
+          ])
+          .use(middleware.can(PERMISSIONS.candidates.view))
+        router
+          .delete('candidates/:uuid/documents/:documentUuid', [
+            CandidateDocumentsController,
+            'destroy',
+          ])
+          .use(middleware.can(PERMISSIONS.candidates.update))
+        // Money: a candidate's ledger, and every entry of the company
+        router
+          .get('candidates/:uuid/payments', [PaymentsController, 'candidateLedger'])
+          .use(middleware.can(PERMISSIONS.payments.view))
+        router
+          .post('candidates/:uuid/payments', [PaymentsController, 'store'])
+          .use(middleware.can(PERMISSIONS.payments.create))
+        router
+          .delete('candidates/:uuid/payments/:paymentUuid', [PaymentsController, 'destroy'])
+          .use(middleware.can(PERMISSIONS.payments.delete))
+        router
+          .get('payments', [PaymentsController, 'index'])
+          .use(middleware.can(PERMISSIONS.payments.view))
+        router
+          .get('payments/totals', [PaymentsController, 'totals'])
+          .use(middleware.can(PERMISSIONS.payments.view))
+        router
+          .get('companies', [CompaniesController, 'index'])
+          .use(middleware.can(PERMISSIONS.companies.view))
+        router
+          .get('contracts', [ContractsController, 'index'])
+          .use(middleware.can(PERMISSIONS.contracts.view))
+        router
+          .get('agents', [AgentsController, 'index'])
+          .use(middleware.can(PERMISSIONS.agents.view))
+      })
+      .use(middleware.auth())
+  })
+  .use(middleware.tenant())
+
+// Health: /live for Docker, /ready (database, disk, memory) for uptime monitoring
 router
   .group(() => {
-    router.get('/', [UsersController, 'index'])
-    router.get('/:id', [UsersController, 'show'])
-    router.put('/:id', [UsersController, 'update'])
-    router.delete('/:id', [UsersController, 'destroy'])
+    router.get('live', [HealthChecksController, 'live'])
+    router
+      .get('ready', [HealthChecksController, 'ready'])
+      .use(async ({ request, response }, next) => {
+        const secret = env.get('MONITORING_SECRET')
+        if (!secret || !safeEqual(request.header('x-monitoring-secret') ?? '', secret)) {
+          return response.unauthorized({ message: 'Unauthorized access' })
+        }
+        return next()
+      })
   })
-  .prefix('users')
-  .use(middleware.auth())
+  .prefix('health')
 
-// Trades
+// Public company profile for the login page, also served when the company is deactivated
+router
+  .get('tenant/info', [TenantsController, 'info'])
+  .use(middleware.tenant({ allowInactive: true }))
+
+/*
+|--------------------------------------------------------------------------
+| Platform routes (no tenant)
+|--------------------------------------------------------------------------
+*/
 router
   .group(() => {
-    router.get('/', [TradesController, 'index'])
-    router.get('/:id', [TradesController, 'show'])
-    router.put('/:id', [TradesController, 'update'])
-    router.delete('/:id', [TradesController, 'destroy'])
+    router.get('tenants', [PlatformTenantsController, 'index'])
+    router.post('tenants', [PlatformTenantsController, 'store'])
+    router.patch('tenants/:uuid', [PlatformTenantsController, 'update'])
   })
-  .prefix('trades')
-  .use(middleware.auth())
-
-// Tenants
-router
-  .group(() => {
-    router.get('/info', [TenantsController, 'info']) // Not authenticated so front-end can get tenant info
-    router.get('/list', [TenantsController, 'list']).use(middleware.auth())
-  })
-  .prefix('tenant')
+  .prefix('platform')
+  .use([platformThrottle, middleware.platform()])

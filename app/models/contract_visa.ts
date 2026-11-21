@@ -8,13 +8,13 @@ import Trade from '#models/trade'
 
 export default class ContractVisa extends BaseTenantModel {
   @column({ isPrimary: true })
-  declare id: UUID
+  declare uuid: UUID
 
   @column()
-  declare contractId: Contract['id']
+  declare contractUuid: Contract['uuid']
 
   @column()
-  declare tradeId: Trade['id']
+  declare tradeUuid: Trade['uuid']
 
   @column()
   declare visaNumber: string

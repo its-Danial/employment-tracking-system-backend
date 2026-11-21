@@ -1,7 +1,7 @@
-import type { UUID } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { TradeService } from '#services/trade_service'
+import TradeTransformer from '#transformers/trade_transformer'
 import {
   deleteTradeValidator,
   getTradeValidator,
@@ -12,42 +12,37 @@ import {
 @inject()
 export default class TradesController {
   constructor(protected tradeService: TradeService) {}
+
   /**
-   * List of Trades
+   * Paginated when `page` & `perPage` are sent (tables), otherwise every trade (dropdowns)
    */
-  async index({ response, request }: HttpContext) {
-    const payload = await request.validateUsing(listTradesValidator)
+  async index({ request, serialize }: HttpContext) {
+    const { page, perPage, ...filters } = await request.validateUsing(listTradesValidator)
 
-    const result = await this.tradeService.getCurrentTenantTrades(payload)
-
-    const message = 'Trades retrieved successfully'
-    if (Array.isArray(result)) return response.ok({ message, data: result })
-    else {
-      return response.ok({ message, data: result.data, meta: result.meta })
+    if (page && perPage) {
+      const trades = await this.tradeService.paginateTrades(filters, page, perPage)
+      return serialize(TradeTransformer.paginate(trades.all(), trades.getMeta()))
     }
+
+    const trades = await this.tradeService.listTrades(filters)
+    return serialize(TradeTransformer.transform(trades))
   }
-  /**
-   * Show individual record
-   */
-  async show({ request, response }: HttpContext) {
-    const payload = await request.validateUsing(getTradeValidator)
-    const trade = await this.tradeService.getCurrentTenantTradeById(payload.params.id as UUID)
-    return response.ok({ message: 'Trade retrieved successfully', data: trade })
+
+  async show({ request, serialize }: HttpContext) {
+    const { params } = await request.validateUsing(getTradeValidator)
+    const trade = await this.tradeService.getTradeByUuid(params.uuid)
+    return serialize(TradeTransformer.transform(trade))
   }
-  /**
-   * Handle form submission for the edit action
-   */
-  async update({ request, response }: HttpContext) {
+
+  async update({ request, serialize }: HttpContext) {
     const payload = await request.validateUsing(updateTradeValidator)
     const trade = await this.tradeService.updateTrade(payload)
-    return response.ok({ message: 'Trade updated successfully', data: trade })
+    return serialize(TradeTransformer.transform(trade))
   }
-  /**
-   * Delete record
-   */
+
   async destroy({ request, response }: HttpContext) {
-    const payload = await request.validateUsing(deleteTradeValidator)
-    await this.tradeService.deleteTrade(payload.params.id as UUID)
+    const { params } = await request.validateUsing(deleteTradeValidator)
+    await this.tradeService.deleteTrade(params.uuid)
     return response.noContent()
   }
 }

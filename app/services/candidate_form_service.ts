@@ -1,0 +1,237 @@
+import { DateTime } from 'luxon'
+import { HttpContext } from '@adonisjs/core/http'
+import db from '@adonisjs/lucid/services/db'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import { errors } from '@vinejs/vine'
+import { type Infer } from '@vinejs/vine/types'
+import Agent from '#models/agent'
+import Candidate from '#models/candidate'
+import CandidateActivity from '#models/candidate_activity'
+import ContractVisa from '#models/contract_visa'
+import {
+  CANDIDATE_ACTIVITY,
+  CANDIDATE_MEDICAL_STATUS,
+  CANDIDATE_STAGE,
+  CANDIDATE_STEP,
+  CANDIDATE_VISA_STATUS,
+  type CandidateActivityType,
+} from '#shared/candidate'
+import { CONTRACT_STATUS } from '#shared/contract'
+import type { CandidateFormOptions } from '#shared/entities'
+import {
+  type createCandidateValidator,
+  type recordCandidateStepValidator,
+  type updateCandidateValidator,
+} from '#validators/candidate_validator'
+
+type CandidateData = Infer<typeof createCandidateValidator>
+type StepData = Infer<typeof recordCandidateStepValidator>
+
+const toDay = (date: Date) => DateTime.fromJSDate(date)
+
+/**
+ * A 422 like the validators produce, so the form shows it under the field
+ */
+function fieldError(field: string, rule: string) {
+  const { i18n } = HttpContext.getOrFail()
+  const message = i18n.t(`validator.shared.messages.${rule}`)
+  return new errors.E_VALIDATION_ERROR([{ field, message, rule }])
+}
+
+/**
+ * Creating, editing and moving candidates through the stages. Every change is written to the
+ * candidate's history. Queries are tenant scoped (see BaseTenantModel).
+ */
+export class CandidateFormService {
+  async getFormOptions(): Promise<CandidateFormOptions> {
+    const [agents, visas] = await Promise.all([
+      Agent.query().where('is_active', true).orderBy('name'),
+      ContractVisa.query()
+        .whereRaw('allocated_visas < total_visas')
+        .whereHas('contract', (contract) => contract.where('status', CONTRACT_STATUS.active))
+        .preload('trade')
+        .preload('contract', (contract) => contract.preload('company'))
+        .orderBy('created_at'),
+    ])
+    return {
+      agents: agents.map(({ uuid, name }) => ({ uuid, name })),
+      visas: visas.map((visa) => ({
+        uuid: visa.uuid,
+        visaNumber: visa.visaNumber,
+        trade: visa.trade.name,
+        company: visa.contract.company.name,
+        country: visa.contract.company.country,
+        contractNumber: visa.contract.contractNumber,
+        remaining: visa.remainingVisas,
+      })),
+    }
+  }
+
+  async createCandidate({ contractVisaUuid, dateOfBirth, ...data }: CandidateData) {
+    return db.transaction(async (trx) => {
+      const candidate = new Candidate().useTransaction(trx)
+      candidate.merge({ ...data, dateOfBirth: toDay(dateOfBirth) })
+      await this.place(candidate, contractVisaUuid ?? null, trx)
+      await candidate.save()
+      await this.log(candidate, CANDIDATE_ACTIVITY.created, trx)
+      return candidate
+    })
+  }
+
+  async updateCandidate({
+    params,
+    contractVisaUuid,
+    dateOfBirth,
+    ...data
+  }: Infer<typeof updateCandidateValidator>) {
+    return db.transaction(async (trx) => {
+      const candidate = await Candidate.query({ client: trx })
+        .where('uuid', params.uuid)
+        .forUpdate()
+        .firstOrFail()
+      candidate.merge({ ...data, dateOfBirth: toDay(dateOfBirth) })
+      if (contractVisaUuid !== undefined) await this.place(candidate, contractVisaUuid, trx)
+      await candidate.save()
+      await this.log(candidate, CANDIDATE_ACTIVITY.updated, trx)
+      return candidate
+    })
+  }
+
+  /**
+   * Records the next step (medical result, E-Number, visa...) and moves the candidate along.
+   * Only the step the candidate is due for is accepted, so stages can't be skipped.
+   */
+  async recordStep({ params, ...step }: StepData) {
+    return db.transaction(async (trx) => {
+      const candidate = await Candidate.query({ client: trx })
+        .where('uuid', params.uuid)
+        .forUpdate()
+        .firstOrFail()
+      if (candidate.nextStep !== step.step) throw fieldError('step', 'stepNotAllowed')
+
+      let activity: CandidateActivityType
+      switch (step.step) {
+        case CANDIDATE_STEP.medical: {
+          const fit = step.medicalStatus === CANDIDATE_MEDICAL_STATUS.fit
+          candidate.merge({
+            stage: CANDIDATE_STAGE.medical,
+            medicalDate: toDay(step.medicalDate),
+            medicalStatus: step.medicalStatus,
+          })
+          activity = fit ? CANDIDATE_ACTIVITY.medicalFit : CANDIDATE_ACTIVITY.medicalUnfit
+          break
+        }
+        case CANDIDATE_STEP.eNumberApplication:
+          candidate.merge({
+            stage: CANDIDATE_STAGE.eNumber,
+            eNumberApplicationDate: toDay(step.eNumberApplicationDate),
+          })
+          activity = CANDIDATE_ACTIVITY.stageChanged
+          break
+        case CANDIDATE_STEP.eNumberIssue:
+          candidate.eNumber = step.eNumber
+          activity = CANDIDATE_ACTIVITY.eNumberIssued
+          break
+        case CANDIDATE_STEP.dropbox:
+          candidate.merge({
+            stage: CANDIDATE_STAGE.dropbox,
+            dropboxSubmissionDate: toDay(step.dropboxSubmissionDate),
+          })
+          activity = CANDIDATE_ACTIVITY.dropboxSubmitted
+          break
+        case CANDIDATE_STEP.visa: {
+          const issued = step.visaStatus === CANDIDATE_VISA_STATUS.issued
+          if (step.contractVisaUuid) await this.place(candidate, step.contractVisaUuid, trx)
+          // A visa is issued for a specific visa number, so the candidate must be placed on one
+          if (issued && !candidate.contractVisaUuid) {
+            throw fieldError('contractVisaUuid', 'visaPlacementRequired')
+          }
+          candidate.merge({
+            stage: CANDIDATE_STAGE.visa,
+            visaStatus: step.visaStatus,
+            visaIssuedDate: issued && step.visaIssuedDate ? toDay(step.visaIssuedDate) : null,
+          })
+          activity = issued ? CANDIDATE_ACTIVITY.visaIssued : CANDIDATE_ACTIVITY.visaRejected
+          break
+        }
+        case CANDIDATE_STEP.protector:
+          candidate.merge({
+            stage: CANDIDATE_STAGE.protector,
+            protectorDate: toDay(step.protectorDate),
+            protectorRegistrationNumber: step.protectorRegistrationNumber ?? null,
+            insurancePolicyNumber: step.insurancePolicyNumber ?? null,
+          })
+          activity = CANDIDATE_ACTIVITY.protectorStamped
+          break
+        case CANDIDATE_STEP.flight:
+          candidate.merge({
+            stage: CANDIDATE_STAGE.ticketed,
+            flightDate: toDay(step.flightDate),
+            flightNumber: step.flightNumber,
+          })
+          activity = CANDIDATE_ACTIVITY.flightBooked
+          break
+        case CANDIDATE_STEP.departure:
+          candidate.merge({
+            stage: CANDIDATE_STAGE.departed,
+            fileDeliveredDate: step.fileDeliveredDate ? toDay(step.fileDeliveredDate) : null,
+          })
+          activity = CANDIDATE_ACTIVITY.departed
+          break
+      }
+
+      await candidate.save()
+      await this.log(candidate, activity, trx, candidate.stage)
+      return candidate
+    })
+  }
+
+  /**
+   * Moves the candidate onto a visa (or off it with null), keeping each visa's count of used
+   * places right. A full visa is refused. Rows are locked so two people can't take the last place.
+   */
+  private async place(
+    candidate: Candidate,
+    contractVisaUuid: ContractVisa['uuid'] | null,
+    trx: TransactionClientContract
+  ) {
+    if (candidate.contractVisaUuid === contractVisaUuid) return
+
+    if (contractVisaUuid) {
+      const visa = await ContractVisa.query({ client: trx })
+        .where('uuid', contractVisaUuid)
+        .forUpdate()
+        .firstOrFail()
+      if (visa.remainingVisas <= 0) throw fieldError('contractVisaUuid', 'visaFull')
+      visa.allocatedVisas += 1
+      await visa.save()
+    }
+    if (candidate.contractVisaUuid) {
+      const previous = await ContractVisa.query({ client: trx })
+        .where('uuid', candidate.contractVisaUuid)
+        .forUpdate()
+        .first()
+      if (previous) {
+        previous.allocatedVisas = Math.max(0, previous.allocatedVisas - 1)
+        await previous.save()
+      }
+    }
+    candidate.contractVisaUuid = contractVisaUuid
+  }
+
+  private async log(
+    candidate: Candidate,
+    activityType: CandidateActivityType,
+    trx: TransactionClientContract,
+    newValue: string | null = null
+  ) {
+    await CandidateActivity.create(
+      {
+        candidateUuid: candidate.uuid,
+        activityType,
+        newValue: activityType === CANDIDATE_ACTIVITY.stageChanged ? newValue : null,
+      },
+      { client: trx }
+    )
+  }
+}

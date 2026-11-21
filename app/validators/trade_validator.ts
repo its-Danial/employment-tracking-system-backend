@@ -1,41 +1,40 @@
 import vine from '@vinejs/vine'
-import { paginationRule } from '#validators/common_validator'
-
-const idDoesExistRule = vine
-  .string()
-  .uuid({ version: [4] })
-  .doesExist({ table: 'trades', column: 'id' })
+import { excludeRouteRecord, existingUuid, paginationRule } from '#validators/common_validator'
 
 export const createTradeValidator = vine.compile(
   vine.object({
-    name: vine.string().isUnique({ table: 'trades', column: 'name' }).minLength(2).maxLength(100),
-    description: vine.string().maxLength(255).optional(),
+    name: vine
+      .string()
+      .trim()
+      .minLength(2)
+      .maxLength(100)
+      .isUnique({ table: 'trades', column: 'name' }),
+    description: vine.string().trim().maxLength(255).optional(),
   })
 )
 
 export const updateTradeValidator = vine.compile(
   vine.object({
-    params: vine.object({ id: idDoesExistRule }),
+    params: vine.object({ uuid: existingUuid('trades') }),
     name: vine
       .string()
+      .trim()
       .minLength(2)
       .maxLength(100)
-      .isUnique({
-        table: 'trades',
-        column: 'name',
-        // Note: Handle the whereNot for excluding current trade (maybe in controller)
-      })
+      .isUnique({ table: 'trades', column: 'name', whereNot: excludeRouteRecord })
       .optional(),
-    description: vine.string().maxLength(255).optional(),
+    description: vine.string().trim().maxLength(255).optional(),
   })
 )
 
-export const listTradesValidator = vine.compile(paginationRule)
+export const listTradesValidator = vine.compile(
+  paginationRule(['name', 'createdAt', 'updatedAt'] as const)
+)
 
 export const getTradeValidator = vine.compile(
-  vine.object({ params: vine.object({ id: idDoesExistRule }) })
+  vine.object({ params: vine.object({ uuid: existingUuid('trades') }) })
 )
 
 export const deleteTradeValidator = vine.compile(
-  vine.object({ params: vine.object({ id: idDoesExistRule }) })
+  vine.object({ params: vine.object({ uuid: existingUuid('trades') }) })
 )

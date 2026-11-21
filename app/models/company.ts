@@ -7,7 +7,7 @@ import Contract from '#models/contract'
 
 export default class Company extends BaseTenantModel {
   @column({ isPrimary: true })
-  declare id: UUID
+  declare uuid: UUID
 
   @column()
   declare name: string

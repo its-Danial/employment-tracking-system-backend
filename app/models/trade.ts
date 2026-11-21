@@ -7,7 +7,7 @@ import ContractVisa from '#models/contract_visa'
 
 export default class Trade extends BaseTenantModel {
   @column({ isPrimary: true })
-  declare id: UUID
+  declare uuid: UUID
 
   @column()
   declare name: string

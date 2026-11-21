@@ -1,104 +1,61 @@
+import hash from '@adonisjs/core/services/hash'
 import { type Infer } from '@vinejs/vine/types'
+import InvalidCredentialsException from '#exceptions/invalid_credentials_exception'
 import User from '#models/user'
-import { createUserValidator, updateUserValidator } from '#validators/user_validator'
+import { type createUserValidator, type updateUserValidator } from '#validators/user_validator'
 
+/**
+ * All queries are scoped to the current tenant automatically (see BaseTenantModel)
+ */
 export class UserService {
   /**
-   * Create a new user - tenantId will be automatically set from HTTP context
+   * Users without a role can log in but have no permissions until an admin assigns one
    */
   async createUser(payload: Infer<typeof createUserValidator>) {
-    return await User.create(payload)
+    return User.create({ roleUuid: null, ...payload })
+  }
+
+  async listUsers() {
+    return User.query().preload('role')
+  }
+
+  async getUserByUuid(userUuid: User['uuid']) {
+    return User.query().where('uuid', userUuid).preload('role').firstOrFail()
+  }
+
+  async getUserByEmail(email: User['email']) {
+    return User.findBy('email', email)
   }
 
   /**
-   * Get all users (admin functionality)
+   * Returns the user with their role, or throws for a wrong email/password or disabled account.
+   * Both "wrong" cases share one message so the form can't be used to find which emails exist.
    */
-  async getAllUsers() {
-    return User.all()
-  }
-
-  /**
-   * Get all users for the current tenant
-   */
-  async getCurrentTenantUsers() {
-    // Uses the forTenant scope to automatically filter by current tenant
-    return User.query().apply((scopes) => scopes.forTenant())
-  }
-
-  /**
-   * Get users for a specific tenant (admin functionality)
-   */
-  async getUsersForTenant(tenantId: User['tenantId']) {
-    return User.query().apply((scopes) => scopes.forTenant(tenantId))
-  }
-
-  /**
-   * Get a user with their tenant relationship loaded
-   */
-  async getUserWithTenant(userId: User['id']) {
-    return User.query()
-      .where('id', userId)
-      .apply((scopes) => scopes.forTenant()) // Ensure it belongs to current tenant
-      .preload('tenant')
-      .first()
-  }
-
-  /**
-   * Get a user by ID for the current tenant
-   */
-  async getCurrentTenantUserById(userId: User['id']) {
-    return User.query()
-      .where('id', userId)
-      .apply((scopes) => scopes.forTenant())
-      .first()
-  }
-
-  /**
-   * Get a user by ID for a specific tenant (admin functionality)
-   */
-  async getUserForTenantById(userId: User['id'], tenantId: User['tenantId']) {
-    return User.query()
-      .where('id', userId)
-      .apply((scopes) => scopes.forTenant(tenantId))
-      .first()
-  }
-
-  /**
-   * Get a user by email for the current tenant
-   */
-  async getCurrentTenantUserByEmail(email: User['email']) {
-    return User.query()
-      .where('email', email)
-      .apply((scopes) => scopes.forTenant())
-      .first()
-  }
-
-  /**
-   * Get a user by ID for a specific tenant (admin functionality)
-   */
-  async getUserForTenantByEmail(email: User['email'], tenantId: User['tenantId']) {
-    return User.query()
-      .where('email', email)
-      .apply((scopes) => scopes.forTenant(tenantId))
-      .first()
-  }
-
-  /**
-   * Update user details
-   */
-  async updateUser(payload: Infer<typeof updateUserValidator>) {
-    const user = await User.findOrFail(payload.params.id)
-    user.merge(payload)
-    await user.save()
+  async verifyCredentials(email: User['email'], password: string) {
+    const user = await this.getUserByEmail(email)
+    if (!user) {
+      // Hash anyway so an unknown email takes as long as a wrong password (timing attacks)
+      await hash.make(password)
+      throw new InvalidCredentialsException()
+    }
+    if (!(await user.verifyPassword(password))) throw new InvalidCredentialsException()
+    if (!user.isActive) {
+      throw new InvalidCredentialsException('errors.E_ACCOUNT_DISABLED')
+    }
+    await user.load('role')
     return user
   }
 
-  /**
-   * Delete a user
-   */
-  async deleteUser(userId: User['id']) {
-    const user = await User.findOrFail(userId)
+  async updateUser({ params, ...data }: Infer<typeof updateUserValidator>) {
+    const user = await User.findOrFail(params.uuid)
+    user.merge(data)
+    await user.save()
+    await user.load('role')
+    return user
+  }
+
+  async deleteUser(userUuid: User['uuid']) {
+    const user = await User.findOrFail(userUuid)
     await user.delete()
-    return
   }
 }

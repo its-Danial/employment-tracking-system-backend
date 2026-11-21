@@ -1,16 +1,15 @@
 import { DateTime } from 'luxon'
 import type { UUID } from 'node:crypto'
-import { BaseModel, column, hasMany } from '@adonisjs/lucid/orm'
-import type { HasMany } from '@adonisjs/lucid/types/relations'
-import Agent from '#models/agent'
-import Candidate from '#models/candidate'
-import Company from '#models/company'
-import Trade from '#models/trade'
-import User from '#models/user'
+import { BaseModel, column } from '@adonisjs/lucid/orm'
 
+/**
+ * No hasMany relations on purpose: every tenant scoped model extends BaseTenantModel, which
+ * imports Tenant, so importing them here creates a circular import that crashes on load.
+ * Tenant data is scoped automatically, just use `Model.query()` (see BaseTenantModel).
+ */
 export default class Tenant extends BaseModel {
   @column({ isPrimary: true })
-  declare id: UUID
+  declare uuid: UUID
 
   @column()
   declare name: string // Company name
@@ -43,7 +42,7 @@ export default class Tenant extends BaseModel {
   // declare planEndDate: DateTime | null
 
   @column()
-  declare color: string
+  declare color: string | null
 
   @column()
   declare logoUrl: string | null
@@ -59,19 +58,4 @@ export default class Tenant extends BaseModel {
 
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
-
-  @hasMany(() => User)
-  declare users: HasMany<typeof User>
-
-  @hasMany(() => Company)
-  declare companies: HasMany<typeof Company>
-
-  @hasMany(() => Agent)
-  declare agents: HasMany<typeof Agent>
-
-  @hasMany(() => Trade)
-  declare trades: HasMany<typeof Trade>
-
-  @hasMany(() => Candidate)
-  declare candidates: HasMany<typeof Candidate>
 }

@@ -1,48 +1,83 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import limiter from '@adonisjs/limiter/services/main'
 import User from '#models/user'
 import { UserService } from '#services/user_service'
-import { loginValidator } from '#validators/auth_validator'
-import { createUserValidator } from '#validators/user_validator'
+import type { SuccessResponse } from '#shared/api'
+import type { AuthSession } from '#shared/entities'
+import UserTransformer from '#transformers/user_transformer'
+import { loginValidator, registerValidator } from '#validators/auth_validator'
 
 @inject()
 export default class AuthController {
   constructor(protected userService: UserService) {}
 
+  /**
+   * Self registered users get no role, so they can't see anything until an admin assigns one
+   */
   async register({ request, response }: HttpContext) {
-    const payload = await request.validateUsing(createUserValidator)
+    const payload = await request.validateUsing(registerValidator)
     const user = await this.userService.createUser(payload)
-
-    const token = await User.accessTokens.create(user)
-
-    return response.created({
-      message: 'User registered successfully',
-      data: { user, token: { value: token.value!.release(), expiresAt: token.expiresAt } },
-    })
+    return response.created(await this.createSession(user))
   }
 
-  async login({ request, response }: HttpContext) {
-    const { email, password } = await request.validateUsing(loginValidator)
+  /**
+   * 5 failed attempts for the same account from the same IP blocks it for 15 minutes.
+   * A successful login resets the counter.
+   */
+  async login({ request, response, tenant, i18n }: HttpContext) {
+    const { email, password, rememberMe } = await request.validateUsing(loginValidator)
 
-    const user = await this.userService.getCurrentTenantUserByEmail(email)
+    const loginLimiter = limiter.use({
+      requests: 5,
+      duration: '15 mins',
+      blockDuration: '15 mins',
+    })
+    const key = `login:${tenant.uuid}:${request.ip()}:${email}`
 
-    if (!user) return response.abort({ message: 'Invalid Email' })
-    if (!(await user.verifyPassword(password))) {
-      return response.abort({ message: 'Invalid Password' })
+    const [throttleError, user] = await loginLimiter.penalize(key, () =>
+      this.userService.verifyCredentials(email, password)
+    )
+    if (throttleError) {
+      const minutes = Math.ceil(throttleError.response.availableIn / 60)
+      return response.header('Retry-After', throttleError.response.availableIn).tooManyRequests({
+        message: i18n.t('errors.E_TOO_MANY_LOGIN_ATTEMPTS', { minutes }),
+      })
     }
 
-    const token = await User.accessTokens.create(user)
+    return response.ok(await this.createSession(user, rememberMe ? '30 days' : '12 hours'))
+  }
 
-    return response.ok({
-      message: 'Login successful',
-      data: { user, token: { value: token.value!.release(), expiresAt: token.expiresAt } },
-    })
+  /**
+   * Current user with role and permissions. The frontend calls this on load so permission
+   * changes made by an admin apply without the user logging out.
+   */
+  async me({ auth, serialize }: HttpContext) {
+    return serialize(UserTransformer.transform(auth.getUserOrFail()))
   }
 
   async logout({ response, auth }: HttpContext) {
-    const user = await auth.authenticate()
+    const user = auth.getUserOrFail()
     await User.accessTokens.delete(user, user.currentAccessToken.identifier)
-    return response.ok({ message: 'Logged out successfully' })
+    return response.noContent()
+  }
+
+  /**
+   * Issues an access token and returns it with the user (role loaded, so permissions are included).
+   * Without "remember me" the session lasts a working day, so a shared office computer logs out.
+   */
+  private async createSession(
+    user: User,
+    expiresIn: '30 days' | '12 hours' = '12 hours'
+  ): Promise<SuccessResponse<AuthSession>> {
+    await user.load('role')
+    const token = await User.accessTokens.create(user, ['*'], { expiresIn })
+    return {
+      data: {
+        user: new UserTransformer(user).toObject(),
+        token: { value: token.value!.release(), expiresAt: token.expiresAt!.toISOString() },
+      },
+    }
   }
 
   // TODO:

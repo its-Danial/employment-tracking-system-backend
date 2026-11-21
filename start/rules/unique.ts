@@ -7,45 +7,54 @@ import type Tenant from '#models/tenant'
 interface Options {
   table: string
   column: string
-  tenantId?: Tenant['id']
+  tenantUuid?: Tenant['uuid']
   /**
    * If true, checks uniqueness globally across all tenants
    * If false (default), checks uniqueness within current tenant
    */
   global?: boolean
   /**
-   * Exclude a specific record from the uniqueness check (useful for updates)
+   * Exclude a specific record from the uniqueness check (useful for updates).
+   * Pass a function to read from the validated data, e.g. `(data) => ({ uuid: data.params.uuid })`
    */
-  whereNot?: Record<string, any>
+  whereNot?: Record<string, any> | ((data: any) => Record<string, any>)
+  /**
+   * Changes the value before it's compared, e.g. `lookupHash` to check an encrypted field
+   * against its hash column
+   */
+  transform?: (value: string) => string
 }
 
 async function isUnique(value: unknown, options: Options, field: FieldContext) {
   if (typeof value !== 'string' && typeof value !== 'number') return
 
-  const query = db.from(options.table).select(options.column).where(options.column, value)
+  const compared = options.transform ? options.transform(String(value)) : value
+  const query = db.from(options.table).select(options.column).where(options.column, compared)
 
   // Add whereNot conditions if provided (useful for updates)
-  if (options.whereNot) {
-    Object.entries(options.whereNot).forEach(([key, val]) => query.whereNot(key, val))
+  const whereNot: Record<string, any> | undefined =
+    typeof options.whereNot === 'function' ? options.whereNot(field.data) : options.whereNot
+  if (whereNot) {
+    Object.entries(whereNot).forEach(([key, val]) => query.whereNot(key, val))
   }
 
   // Handle tenant scoping
   if (!options.global) {
     // Default behavior: check uniqueness within tenant
-    let tenantId = options.tenantId
+    let tenantUuid = options.tenantUuid
 
-    // If no explicit tenantId provided, get from HTTP context
-    if (!tenantId) {
+    // If no explicit tenantUuid provided, get from HTTP context
+    if (!tenantUuid) {
       try {
         const ctx = HttpContext.getOrFail()
-        tenantId = ctx.tenant?.id
+        tenantUuid = ctx.tenant?.uuid
       } catch {
         // If no HTTP context available, fall back to global check
         // This might happen in CLI commands or background jobs
       }
     }
 
-    if (tenantId) query.andWhere('tenant_id', tenantId)
+    if (tenantUuid) query.andWhere('tenant_uuid', tenantUuid)
   }
   // If options.global is true, we don't add tenant filtering
 

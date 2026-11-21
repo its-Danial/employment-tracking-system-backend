@@ -1,1 +1,1 @@
-export const TENANT_DEFAULT_COLOR = '#020617'
+export const TENANT_DEFAULT_COLOR = '#0e4a3a'

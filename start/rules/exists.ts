@@ -7,7 +7,7 @@ import type Tenant from '#models/tenant'
 interface Options {
   table: string
   column: string
-  tenantId?: Tenant['id']
+  tenantUuid?: Tenant['uuid']
   /**
    * If true, checks existence globally across all tenants
    * If false (default), checks existence within current tenant
@@ -32,20 +32,20 @@ async function doesExist(value: unknown, options: Options, field: FieldContext) 
   // Handle tenant scoping
   if (!options.global) {
     // Default behavior: check existence within tenant
-    let tenantId = options.tenantId
+    let tenantUuid = options.tenantUuid
 
-    // If no explicit tenantId provided, get from HTTP context
-    if (!tenantId) {
+    // If no explicit tenantUuid provided, get from HTTP context
+    if (!tenantUuid) {
       try {
         const ctx = HttpContext.getOrFail()
-        tenantId = ctx.tenant?.id
+        tenantUuid = ctx.tenant?.uuid
       } catch {
         // If no HTTP context available, fall back to global check
         // This might happen in CLI commands or background jobs
       }
     }
 
-    if (tenantId) query.andWhere('tenant_id', tenantId)
+    if (tenantUuid) query.andWhere('tenant_uuid', tenantUuid)
   }
   // If options.global is true, we don't add tenant filtering
 

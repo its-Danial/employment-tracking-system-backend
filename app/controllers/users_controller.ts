@@ -1,7 +1,7 @@
-import type { UUID } from 'node:crypto'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { UserService } from '#services/user_service'
+import UserTransformer from '#transformers/user_transformer'
 import {
   deleteUserValidator,
   getUserValidator,
@@ -11,38 +11,27 @@ import {
 @inject()
 export default class UsersController {
   constructor(protected userService: UserService) {}
-  /**
-   * List of Users
-   */
-  async index({ response }: HttpContext) {
-    const users = await this.userService.getCurrentTenantUsers()
-    return response.ok({ message: 'Users retrieved successfully', data: users })
+
+  async index({ serialize }: HttpContext) {
+    const users = await this.userService.listUsers()
+    return serialize(UserTransformer.transform(users))
   }
 
-  /**
-   * Show individual record
-   */
-  async show({ request, response }: HttpContext) {
-    const payload = await request.validateUsing(getUserValidator)
-    const user = await this.userService.getCurrentTenantUserById(payload.params.id as UUID)
-    return response.ok({ message: 'User retrieved successfully', data: user })
+  async show({ request, serialize }: HttpContext) {
+    const { params } = await request.validateUsing(getUserValidator)
+    const user = await this.userService.getUserByUuid(params.uuid)
+    return serialize(UserTransformer.transform(user))
   }
 
-  /**
-   * Handle form submission for the edit action
-   */
-  async update({ request, response }: HttpContext) {
+  async update({ request, serialize }: HttpContext) {
     const payload = await request.validateUsing(updateUserValidator)
     const user = await this.userService.updateUser(payload)
-    return response.ok({ message: 'User updated successfully', data: user })
+    return serialize(UserTransformer.transform(user))
   }
 
-  /**
-   * Delete record
-   */
   async destroy({ request, response }: HttpContext) {
-    const payload = await request.validateUsing(deleteUserValidator)
-    await this.userService.deleteUser(payload.params.id as UUID)
+    const { params } = await request.validateUsing(deleteUserValidator)
+    await this.userService.deleteUser(params.uuid)
     return response.noContent()
   }
 }

@@ -1,37 +1,31 @@
 import vine from '@vinejs/vine'
-import { excludeRouteRecord, existingUuid, passwordRule } from '#validators/common_validator'
+import { existingUuid, passwordRule, uuid } from '#validators/common_validator'
 
-export const createUserValidator = vine.compile(
-  vine.object({
-    fullName: vine.string().trim().minLength(2).maxLength(100),
-    email: vine.string().trim().toLowerCase().email().isUnique({ table: 'users', column: 'email' }),
-    password: passwordRule,
-    roleUuid: existingUuid('roles').nullable().optional(),
-    isActive: vine.boolean().optional(),
-  })
-)
+/**
+ * Users of one company. Email uniqueness and the role belonging to the company are checked by
+ * TeamService, which knows the company even on the platform routes.
+ */
+const userFields = {
+  fullName: vine.string().trim().minLength(2).maxLength(100),
+  email: vine.string().trim().toLowerCase().email(),
+  password: passwordRule,
+  roleUuid: uuid().nullable().optional(),
+  isActive: vine.boolean().optional(),
+}
+
+export const createUserValidator = vine.compile(vine.object(userFields))
 
 export const updateUserValidator = vine.compile(
   vine.object({
     params: vine.object({ uuid: existingUuid('users') }),
-    fullName: vine.string().trim().minLength(2).maxLength(100).optional(),
-    email: vine
-      .string()
-      .trim()
-      .toLowerCase()
-      .email()
-      .isUnique({ table: 'users', column: 'email', whereNot: excludeRouteRecord })
-      .optional(),
+    fullName: userFields.fullName.optional(),
+    email: userFields.email.optional(),
     password: passwordRule.optional(),
-    roleUuid: existingUuid('roles').nullable().optional(),
-    isActive: vine.boolean().optional(),
+    roleUuid: userFields.roleUuid,
+    isActive: userFields.isActive,
   })
 )
 
-export const getUserValidator = vine.compile(
-  vine.object({ params: vine.object({ uuid: existingUuid('users') }) })
-)
-
-export const deleteUserValidator = vine.compile(
+export const userParamsValidator = vine.compile(
   vine.object({ params: vine.object({ uuid: existingUuid('users') }) })
 )

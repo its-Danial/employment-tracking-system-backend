@@ -8,7 +8,7 @@ const extra = (model: { $extras: Record<string, unknown> }, key: string) =>
   Number(model.$extras[key] ?? 0)
 
 /**
- * Needs the contract counts and visa sums selected (see DirectoryService.paginateCompanies)
+ * Needs the contract counts and visa sums selected (see CompanyService.paginateCompanies)
  */
 export class CompanyTransformer extends BaseTransformer<CompanyModel> {
   toObject(): Company {
@@ -42,12 +42,14 @@ export class ContractTransformer extends BaseTransformer<ContractModel> {
       status: this.resource.status,
       startDate: this.resource.startDate?.toISODate() ?? null,
       endDate: this.resource.endDate?.toISODate() ?? null,
+      note: this.resource.note,
       company: { uuid: company.uuid, name: company.name, country: company.country },
       visas: this.resource.visas.map((visa) => ({
         uuid: visa.uuid,
         visaNumber: visa.visaNumber,
         totalVisas: visa.totalVisas,
         allocatedVisas: visa.allocatedVisas,
+        note: visa.note,
         trade: { uuid: visa.trade.uuid, name: visa.trade.name },
       })),
       createdAt: this.resource.createdAt.toISO()!,
@@ -57,7 +59,7 @@ export class ContractTransformer extends BaseTransformer<ContractModel> {
 }
 
 /**
- * Needs the candidate counts selected (see DirectoryService.paginateAgents)
+ * Needs the candidate counts selected (see AgentService.paginateAgents)
  */
 export class AgentTransformer extends BaseTransformer<AgentModel> {
   toObject(): Agent {
@@ -67,6 +69,7 @@ export class AgentTransformer extends BaseTransformer<AgentModel> {
       contactPhone: this.resource.contactPhone,
       contactEmail: this.resource.contactEmail,
       hireDate: this.resource.hireDate?.toISODate() ?? null,
+      notes: this.resource.notes,
       isActive: this.resource.isActive,
       candidatesCount: extra(this.resource, 'candidates_count'),
       departedCount: extra(this.resource, 'departed_count'),

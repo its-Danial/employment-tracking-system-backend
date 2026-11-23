@@ -1,15 +1,29 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import { PlatformTenantService } from '#services/platform_tenant_service'
+import { TeamService } from '#services/team_service'
 import PlatformTenantTransformer from '#transformers/platform_tenant_transformer'
-import { createTenantValidator, updateTenantValidator } from '#validators/platform_validator'
+import RoleTransformer from '#transformers/role_transformer'
+import UserTransformer from '#transformers/user_transformer'
+import {
+  createTenantUserValidator,
+  createTenantValidator,
+  deleteTenantValidator,
+  tenantParamsValidator,
+  tenantUserParamsValidator,
+  updateTenantUserValidator,
+  updateTenantValidator,
+} from '#validators/platform_validator'
 
 /**
  * Companies (tenants), managed by the platform owner. See PlatformAuthMiddleware.
  */
 @inject()
 export default class TenantsController {
-  constructor(protected platformTenantService: PlatformTenantService) {}
+  constructor(
+    protected platformTenantService: PlatformTenantService,
+    protected teamService: TeamService
+  ) {}
 
   async index({ serialize }: HttpContext) {
     const tenants = await this.platformTenantService.listTenants()
@@ -26,5 +40,48 @@ export default class TenantsController {
     const { params, ...changes } = await request.validateUsing(updateTenantValidator)
     const tenant = await this.platformTenantService.updateTenant(params.uuid, changes)
     return serialize(PlatformTenantTransformer.transform(tenant))
+  }
+
+  /** A deactivated company and everything it owns, for good */
+  async destroy({ request, response }: HttpContext) {
+    const { params, subdomain } = await request.validateUsing(deleteTenantValidator)
+    await this.platformTenantService.deleteTenant(params.uuid, subdomain)
+    return response.noContent()
+  }
+
+  /** Demo companies only: wipe and load fresh sample data */
+  async resetSampleData({ request, serialize }: HttpContext) {
+    const { params } = await request.validateUsing(tenantParamsValidator)
+    const tenant = await this.platformTenantService.resetSampleData(params.uuid)
+    return serialize(PlatformTenantTransformer.transform(tenant))
+  }
+
+  async users({ request, serialize }: HttpContext) {
+    const { params } = await request.validateUsing(tenantParamsValidator)
+    return serialize(UserTransformer.transform(await this.teamService.listUsers(params.uuid)))
+  }
+
+  async roles({ request, serialize }: HttpContext) {
+    const { params } = await request.validateUsing(tenantParamsValidator)
+    return serialize(RoleTransformer.transform(await this.teamService.listRoles(params.uuid)))
+  }
+
+  async storeUser({ request, response, serialize }: HttpContext) {
+    const { params, ...payload } = await request.validateUsing(createTenantUserValidator)
+    const user = await this.teamService.createUser(params.uuid, payload)
+    response.status(201)
+    return serialize(UserTransformer.transform(user))
+  }
+
+  async updateUser({ request, serialize }: HttpContext) {
+    const { params, ...changes } = await request.validateUsing(updateTenantUserValidator)
+    const user = await this.teamService.updateUser(params.uuid, params.userUuid, changes)
+    return serialize(UserTransformer.transform(user))
+  }
+
+  async destroyUser({ request, response }: HttpContext) {
+    const { params } = await request.validateUsing(tenantUserParamsValidator)
+    await this.teamService.deleteUser(params.uuid, params.userUuid)
+    return response.noContent()
   }
 }

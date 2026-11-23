@@ -15,6 +15,7 @@ export default class TenantTransformer extends BaseTransformer<TenantModel> {
       contactPhone: this.resource.contactPhone,
       address: this.resource.address,
       isActive: this.resource.isActive,
+      isDemo: this.resource.isDemo,
       color: this.resource.color,
       logoUrl: this.resource.logoUrl,
       tagline: this.resource.tagline,

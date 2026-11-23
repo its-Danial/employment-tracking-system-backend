@@ -2,25 +2,18 @@ import hash from '@adonisjs/core/services/hash'
 import { type Infer } from '@vinejs/vine/types'
 import InvalidCredentialsException from '#exceptions/invalid_credentials_exception'
 import User from '#models/user'
-import { type createUserValidator, type updateUserValidator } from '#validators/user_validator'
+import { type registerValidator } from '#validators/auth_validator'
 
 /**
+ * Sign up and login. Managing a company's users is TeamService.
  * All queries are scoped to the current tenant automatically (see BaseTenantModel)
  */
 export class UserService {
   /**
    * Users without a role can log in but have no permissions until an admin assigns one
    */
-  async createUser(payload: Infer<typeof createUserValidator>) {
+  async createUser(payload: Infer<typeof registerValidator>) {
     return User.create({ roleUuid: null, ...payload })
-  }
-
-  async listUsers() {
-    return User.query().preload('role')
-  }
-
-  async getUserByUuid(userUuid: User['uuid']) {
-    return User.query().where('uuid', userUuid).preload('role').firstOrFail()
   }
 
   async getUserByEmail(email: User['email']) {
@@ -44,18 +37,5 @@ export class UserService {
     }
     await user.load('role')
     return user
-  }
-
-  async updateUser({ params, ...data }: Infer<typeof updateUserValidator>) {
-    const user = await User.findOrFail(params.uuid)
-    user.merge(data)
-    await user.save()
-    await user.load('role')
-    return user
-  }
-
-  async deleteUser(userUuid: User['uuid']) {
-    const user = await User.findOrFail(userUuid)
-    await user.delete()
   }
 }

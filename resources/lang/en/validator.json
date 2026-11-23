@@ -26,7 +26,10 @@
       "stepNotAllowed": "This step can't be recorded at the candidate's current stage",
       "visaPlacementRequired": "Choose the visa this candidate is placed on",
       "passportNumber.regex": "Passport number must be 2 letters and 7 digits, e.g. AB1234567",
-      "cnicNumber.regex": "CNIC must look like 12345-1234567-1"
+      "cnicNumber.regex": "CNIC must look like 12345-1234567-1",
+      "visaBelowPlaced": "This visa already has {placed} candidates, it can't hold fewer",
+      "visaHasCandidates": "Candidates are placed on this visa, it can't be removed",
+      "confirmSubdomain": "Type the company's subdomain exactly to confirm"
     },
     "fields": {
       "email": "Email",

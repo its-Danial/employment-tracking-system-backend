@@ -62,14 +62,6 @@ export default await Env.create(new URL('../', import.meta.url), {
   | Generate one with: node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
   |----------------------------------------------------------
   */
-  /*
-  |----------------------------------------------------------
-  | Demo environment: allows `node ace demo:reset` to wipe the database and load sample data.
-  | Never set this where real data lives.
-  |----------------------------------------------------------
-  */
-  DEMO_MODE: Env.schema.boolean.optional(),
-
   // Header value for /health/ready. Leave empty to keep the detailed report closed.
   MONITORING_SECRET: Env.schema.string.optional(),
 

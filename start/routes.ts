@@ -55,7 +55,8 @@ router
     router
       .group(() => {
         router.get('/', [UsersController, 'index']).use(middleware.can(PERMISSIONS.users.view))
-        router.get('/:uuid', [UsersController, 'show']).use(middleware.can(PERMISSIONS.users.view))
+        router.get('/roles', [UsersController, 'roles']).use(middleware.can(PERMISSIONS.users.view))
+        router.post('/', [UsersController, 'store']).use(middleware.can(PERMISSIONS.users.create))
         router
           .put('/:uuid', [UsersController, 'update'])
           .use(middleware.can(PERMISSIONS.users.update))
@@ -70,6 +71,7 @@ router
     router
       .group(() => {
         router.get('/', [TradesController, 'index']).use(middleware.can(PERMISSIONS.trades.view))
+        router.post('/', [TradesController, 'store']).use(middleware.can(PERMISSIONS.trades.create))
         router
           .get('/:uuid', [TradesController, 'show'])
           .use(middleware.can(PERMISSIONS.trades.view))
@@ -142,15 +144,46 @@ router
         router
           .get('payments/totals', [PaymentsController, 'totals'])
           .use(middleware.can(PERMISSIONS.payments.view))
+        // Employers, contracts (with their visas) and agents
         router
           .get('companies', [CompaniesController, 'index'])
           .use(middleware.can(PERMISSIONS.companies.view))
         router
+          .post('companies', [CompaniesController, 'store'])
+          .use(middleware.can(PERMISSIONS.companies.create))
+        router
+          .put('companies/:uuid', [CompaniesController, 'update'])
+          .use(middleware.can(PERMISSIONS.companies.update))
+        router
+          .delete('companies/:uuid', [CompaniesController, 'destroy'])
+          .use(middleware.can(PERMISSIONS.companies.delete))
+        router
           .get('contracts', [ContractsController, 'index'])
           .use(middleware.can(PERMISSIONS.contracts.view))
         router
+          .get('contracts/:uuid', [ContractsController, 'show'])
+          .use(middleware.can(PERMISSIONS.contracts.view))
+        router
+          .post('contracts', [ContractsController, 'store'])
+          .use(middleware.can(PERMISSIONS.contracts.create))
+        router
+          .put('contracts/:uuid', [ContractsController, 'update'])
+          .use(middleware.can(PERMISSIONS.contracts.update))
+        router
+          .delete('contracts/:uuid', [ContractsController, 'destroy'])
+          .use(middleware.can(PERMISSIONS.contracts.delete))
+        router
           .get('agents', [AgentsController, 'index'])
           .use(middleware.can(PERMISSIONS.agents.view))
+        router
+          .post('agents', [AgentsController, 'store'])
+          .use(middleware.can(PERMISSIONS.agents.create))
+        router
+          .put('agents/:uuid', [AgentsController, 'update'])
+          .use(middleware.can(PERMISSIONS.agents.update))
+        router
+          .delete('agents/:uuid', [AgentsController, 'destroy'])
+          .use(middleware.can(PERMISSIONS.agents.delete))
       })
       .use(middleware.auth())
   })
@@ -187,6 +220,19 @@ router
     router.get('tenants', [PlatformTenantsController, 'index'])
     router.post('tenants', [PlatformTenantsController, 'store'])
     router.patch('tenants/:uuid', [PlatformTenantsController, 'update'])
+    router.delete('tenants/:uuid', [PlatformTenantsController, 'destroy'])
+    // One company's data: that company becomes the request's tenant
+    router
+      .group(() => {
+        router.post('reset-sample-data', [PlatformTenantsController, 'resetSampleData'])
+        router.get('users', [PlatformTenantsController, 'users'])
+        router.get('roles', [PlatformTenantsController, 'roles'])
+        router.post('users', [PlatformTenantsController, 'storeUser'])
+        router.patch('users/:userUuid', [PlatformTenantsController, 'updateUser'])
+        router.delete('users/:userUuid', [PlatformTenantsController, 'destroyUser'])
+      })
+      .prefix('tenants/:uuid')
+      .use(middleware.platformTenant())
   })
   .prefix('platform')
   .use([platformThrottle, middleware.platform()])

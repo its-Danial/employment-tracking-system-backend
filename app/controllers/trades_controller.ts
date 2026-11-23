@@ -3,6 +3,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { TradeService } from '#services/trade_service'
 import TradeTransformer from '#transformers/trade_transformer'
 import {
+  createTradeValidator,
   deleteTradeValidator,
   getTradeValidator,
   listTradesValidator,
@@ -26,6 +27,14 @@ export default class TradesController {
 
     const trades = await this.tradeService.listTrades(filters)
     return serialize(TradeTransformer.transform(trades))
+  }
+
+  async store({ request, response, serialize }: HttpContext) {
+    const trade = await this.tradeService.createTrade(
+      await request.validateUsing(createTradeValidator)
+    )
+    response.status(201)
+    return serialize(TradeTransformer.transform(trade))
   }
 
   async show({ request, serialize }: HttpContext) {

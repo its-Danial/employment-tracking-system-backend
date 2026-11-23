@@ -8,5 +8,15 @@
   "E_TOO_MANY_LOGIN_ATTEMPTS": "Too many failed login attempts. Please try again in {minutes, plural, one {# minute} other {# minutes}}.",
   "E_UNAUTHORIZED_ACCESS": "Please log in to continue",
   "E_AUTHORIZATION_FAILURE": "You don't have permission to do this",
-  "E_TOO_MANY_REQUESTS": "Too many requests. Please wait a moment and try again."
+  "E_TOO_MANY_REQUESTS": "Too many requests. Please wait a moment and try again.",
+  "E_OWN_ACCOUNT": "You can't lock or remove your own account. Ask another admin.",
+  "E_LAST_ADMIN": "The company needs at least one active admin. Make someone else an admin first.",
+  "E_USER_HAS_HISTORY": "This user has recorded work, so they can't be deleted. Deactivate them instead.",
+  "E_NOT_DEMO": "Only demo companies can have their data reset.",
+  "E_AGENT_IN_USE": "This agent has candidates, so they can't be deleted. Mark them inactive instead.",
+  "E_COMPANY_IN_USE": "This employer has contracts. Delete its contracts first.",
+  "E_TRADE_IN_USE": "This trade is used on contract visas, so it can't be deleted.",
+  "E_CONTRACT_IN_USE": "Candidates are placed on this contract's visas. Move them to another visa first.",
+  "E_UNEXPECTED": "Something went wrong on the server. Try again, and if it keeps happening, contact support.",
+  "E_TENANT_ACTIVE": "Deactivate this company before deleting it."
 }

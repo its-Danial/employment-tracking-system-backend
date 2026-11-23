@@ -1,8 +1,6 @@
 import { DateTime } from 'luxon'
-import { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
-import { errors } from '@vinejs/vine'
 import { type Infer } from '@vinejs/vine/types'
 import Agent from '#models/agent'
 import Candidate from '#models/candidate'
@@ -18,6 +16,7 @@ import {
 } from '#shared/candidate'
 import { CONTRACT_STATUS } from '#shared/contract'
 import type { CandidateFormOptions } from '#shared/entities'
+import { fieldError } from '#utils/errors'
 import {
   type createCandidateValidator,
   type recordCandidateStepValidator,
@@ -28,15 +27,6 @@ type CandidateData = Infer<typeof createCandidateValidator>
 type StepData = Infer<typeof recordCandidateStepValidator>
 
 const toDay = (date: Date) => DateTime.fromJSDate(date)
-
-/**
- * A 422 like the validators produce, so the form shows it under the field
- */
-function fieldError(field: string, rule: string) {
-  const { i18n } = HttpContext.getOrFail()
-  const message = i18n.t(`validator.shared.messages.${rule}`)
-  return new errors.E_VALIDATION_ERROR([{ field, message, rule }])
-}
 
 /**
  * Creating, editing and moving candidates through the stages. Every change is written to the

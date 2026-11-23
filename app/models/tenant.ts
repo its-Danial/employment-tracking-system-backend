@@ -29,6 +29,10 @@ export default class Tenant extends BaseModel {
   @column()
   declare address: string | null
 
+  /** Holds sample data that can be wiped and reloaded from the platform page */
+  @column()
+  declare isDemo: boolean
+
   @column()
   declare isActive: boolean
 

@@ -46,6 +46,7 @@ router.use([
 export const middleware = router.named({
   tenant: () => import('#middleware/tenant_guard_middleware'),
   platform: () => import('#middleware/platform_auth_middleware'),
+  platformTenant: () => import('#middleware/platform_tenant_middleware'),
   auth: () => import('#middleware/auth_middleware'),
   can: () => import('#middleware/can_middleware'),
 })

@@ -1,5 +1,6 @@
 import { type Infer } from '@vinejs/vine/types'
 import Trade from '#models/trade'
+import { conflictError } from '#utils/errors'
 import {
   type createTradeValidator,
   type listTradesValidator,
@@ -54,8 +55,13 @@ export class TradeService {
     return trade
   }
 
+  /** Only trades no contract visa uses, the visas would lose their trade */
   async deleteTrade(tradeUuid: Trade['uuid']) {
-    const trade = await Trade.findOrFail(tradeUuid)
+    const trade = await Trade.query()
+      .where('uuid', tradeUuid)
+      .withCount('contractVisas')
+      .firstOrFail()
+    if (Number(trade.$extras.contractVisas_count) > 0) throw conflictError('E_TRADE_IN_USE')
     await trade.delete()
   }
 }

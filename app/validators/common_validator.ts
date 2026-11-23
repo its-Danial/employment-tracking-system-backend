@@ -4,6 +4,16 @@ import vine from '@vinejs/vine'
 export const passwordRule = vine.string().minLength(8).maxLength(100)
 
 /**
+ * Any well formed uuid, typed as one. Use `existingUuid` when the record must exist in the
+ * current company.
+ */
+export const uuid = () =>
+  vine
+    .string()
+    .uuid()
+    .transform((value) => value as UUID)
+
+/**
  * A uuid of an existing record in `table`, within the current tenant
  * @example params: vine.object({ uuid: existingUuid('trades') })
  */
@@ -12,7 +22,7 @@ export const existingUuid = (table: string) =>
     .string()
     .uuid()
     .doesExist({ table, column: 'uuid' })
-    .transform((uuid) => uuid as UUID)
+    .transform((value) => value as UUID)
 
 /**
  * `sortableColumns` is a whitelist so clients can't sort by arbitrary columns (e.g. tenant_uuid)
@@ -33,6 +43,6 @@ export const paginationRule = <Column extends string>(sortableColumns: readonly 
  * the query (Postgres throws on a malformed uuid).
  */
 export const excludeRouteRecord = (data: { params?: { uuid?: unknown } }) => {
-  const uuid = data.params?.uuid
-  return typeof uuid === 'string' && vine.helpers.isUUID(uuid) ? { uuid } : {}
+  const routeUuid = data.params?.uuid
+  return typeof routeUuid === 'string' && vine.helpers.isUUID(routeUuid) ? { uuid: routeUuid } : {}
 }

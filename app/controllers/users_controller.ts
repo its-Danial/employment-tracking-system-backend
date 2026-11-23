@@ -1,37 +1,50 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
-import { UserService } from '#services/user_service'
+import { TeamService } from '#services/team_service'
+import RoleTransformer from '#transformers/role_transformer'
 import UserTransformer from '#transformers/user_transformer'
 import {
-  deleteUserValidator,
-  getUserValidator,
+  createUserValidator,
   updateUserValidator,
+  userParamsValidator,
 } from '#validators/user_validator'
 
+/**
+ * The company's own users, managed by its admins on the Team page
+ */
 @inject()
 export default class UsersController {
-  constructor(protected userService: UserService) {}
+  constructor(protected teamService: TeamService) {}
 
-  async index({ serialize }: HttpContext) {
-    const users = await this.userService.listUsers()
-    return serialize(UserTransformer.transform(users))
+  async index({ tenant, serialize }: HttpContext) {
+    return serialize(UserTransformer.transform(await this.teamService.listUsers(tenant.uuid)))
   }
 
-  async show({ request, serialize }: HttpContext) {
-    const { params } = await request.validateUsing(getUserValidator)
-    const user = await this.userService.getUserByUuid(params.uuid)
+  async roles({ tenant, serialize }: HttpContext) {
+    return serialize(RoleTransformer.transform(await this.teamService.listRoles(tenant.uuid)))
+  }
+
+  async store({ request, response, tenant, serialize }: HttpContext) {
+    const payload = await request.validateUsing(createUserValidator)
+    const user = await this.teamService.createUser(tenant.uuid, payload)
+    response.status(201)
     return serialize(UserTransformer.transform(user))
   }
 
-  async update({ request, serialize }: HttpContext) {
-    const payload = await request.validateUsing(updateUserValidator)
-    const user = await this.userService.updateUser(payload)
+  async update({ request, tenant, auth, serialize }: HttpContext) {
+    const { params, ...changes } = await request.validateUsing(updateUserValidator)
+    const user = await this.teamService.updateUser(
+      tenant.uuid,
+      params.uuid,
+      changes,
+      auth.getUserOrFail().uuid
+    )
     return serialize(UserTransformer.transform(user))
   }
 
-  async destroy({ request, response }: HttpContext) {
-    const { params } = await request.validateUsing(deleteUserValidator)
-    await this.userService.deleteUser(params.uuid)
+  async destroy({ request, response, tenant, auth }: HttpContext) {
+    const { params } = await request.validateUsing(userParamsValidator)
+    await this.teamService.deleteUser(tenant.uuid, params.uuid, auth.getUserOrFail().uuid)
     return response.noContent()
   }
 }

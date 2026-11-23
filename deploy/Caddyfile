@@ -1,9 +1,17 @@
-# Web server for both environments: serves the app, forwards /api to the right API and
-# gets HTTPS certificates automatically. Hosts come from deploy/.env.
+# Serves the app, forwards /api to the API and gets HTTPS certificates. Hosts come from
+# APP_HOSTS in deploy/.env: `http://*.localhost` locally, the company hosts on a server.
 
 {
 	# Contact for Let's Encrypt. Unused locally, where sites are plain http.
 	email {$ACME_EMAIL}
+
+	# Keep the visitor's IP from a proxy in front (Cloudflare Tunnel, a load balancer) instead
+	# of replacing it with the proxy's. Only private addresses are trusted, which is why the
+	# port is bound to the machine itself when a tunnel is used (BIND_ADDRESS in .env).
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
 }
 
 (app) {
@@ -21,9 +29,26 @@
 		-Server
 	}
 
+	# Platform admin only on the machine itself and on its own admin address (PLATFORM_HOST in
+	# .env), never on a company's address. The platform key still protects it everywhere.
+	@publicPlatform {
+		path /platform /platform/* /api/platform/*
+		not host localhost {$PLATFORM_HOST:localhost}
+	}
+	handle @publicPlatform {
+		respond 404
+	}
+
+	# The admin address has no company, so its home page goes straight to the platform page
+	@platformHome {
+		host {$PLATFORM_HOST:localhost}
+		path /
+	}
+	redir @platformHome /platform
+
 	# The API, same host so no CORS is needed. /api is stripped before it's forwarded.
 	handle_path /api/* {
-		reverse_proxy {args[0]}:3333
+		reverse_proxy api:3333
 	}
 
 	# The app itself. Unknown paths load index.html so the Vue router can handle them.
@@ -40,10 +65,6 @@
 	}
 }
 
-{$DEMO_HOSTS} {
-	import app api-demo
-}
-
-{$STAGING_HOSTS} {
-	import app api-staging
+{$APP_HOSTS} {
+	import app
 }

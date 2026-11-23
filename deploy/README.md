@@ -1,38 +1,48 @@
 # Deploy
 
-Demo (sample data, can be reset) and staging (starts empty, like production) on one machine
-with Docker. Clone `backend` and `frontend` side by side, then from this folder:
+Postgres, the API and the app on one machine with Docker. Companies are created on
+`/platform`; tick "Fill with sample data" for a demo company that can be reset any time.
+Clone `backend` and `frontend` side by side, then from this folder:
 
 ```sh
 ./setup-env.sh                  # once, writes .env with random secrets
 docker compose up -d --build
-docker compose exec api-demo node ace demo:reset --force
 ```
 
-Locally:
+Locally, open http://localhost:8080/platform with `PLATFORM_ADMIN_KEY` from `.env`, create a
+company, then use it at `http://<subdomain>.localhost:8080`.
 
-- Demo: http://al-hazam.demo.localhost:8080
-- Staging: http://al-hazam.staging.localhost:8080/platform
-
-Back up `.env`. Its APP_KEYs decrypt the stored passports and documents.
+Back up `.env`. Its APP_KEY decrypts the stored passports and documents.
 
 ## On a server
 
 On any small Linux VM (Oracle Cloud's free tier works):
 
-1. Point `*.demo.<domain>` and `*.staging.<domain>` at the server.
-2. In `.env`, set the real hosts without `http://`, `HTTP_PORT=80`, `HTTPS_PORT=443` and `ACME_EMAIL`. Caddy then gets the certificates.
+1. Point the company hosts (or `*.<domain>`) at the server.
+2. In `.env`, set `APP_HOSTS` to those hosts without `http://`, `APP_URL`, `HTTP_PORT=80`, `HTTPS_PORT=443` and `ACME_EMAIL`. Caddy then gets the certificates.
 3. Only open ports 80, 443 and SSH.
 
-When a new company is added on staging, add its host to `STAGING_HOSTS` and run
-`docker compose up -d web`.
+Add each new company's host to `APP_HOSTS` and run `docker compose up -d web`.
+
+## Behind a Cloudflare Tunnel (no open ports)
+
+How it runs now, on my laptop. `cloudflared` sends `*.<domain>` to `localhost:8080`, so in
+`.env`:
+
+- `APP_HOSTS=http://localhost, http://*.localhost, http://*.<domain>` (plain http, Cloudflare does HTTPS)
+- `BIND_ADDRESS=127.0.0.1`, so only this machine can open the port
+- `PLATFORM_HOST=ets-admin.<domain>` to reach `/platform` from outside. It's blocked on company hosts.
+
+A new company only needs its DNS record:
+`cloudflared tunnel route dns employment-tracking-system <subdomain>.<domain>`.
 
 ## Day to day
 
 ```sh
 git -C ../../frontend pull && git -C .. pull && docker compose up -d --build   # update
-docker compose logs -f api-staging
-docker compose exec -T db pg_dump -U ets ets_staging | gzip > staging-$(date +%F).sql.gz
+docker compose logs -f api
+docker compose exec api node ace demo:reset <subdomain> --force                # demo companies only
+docker compose exec -T db pg_dump -U ets ets | gzip > ets-$(date +%F).sql.gz   # backup
 ```
 
-Staging backups also need the `staging-storage` volume (documents) and `.env`.
+A full backup is the dump, the `storage` volume (documents) and `.env`.

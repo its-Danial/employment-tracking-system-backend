@@ -36,6 +36,13 @@ jobs:
       DB_DATABASE: ets_test
       LIMITER_STORE: memory
       DRIVE_DISK: fs
+      # Tests fake the mailer, nothing is sent
+      MAIL_MAILER: smtp
+      MAIL_FROM_NAME: ETS
+      MAIL_FROM_ADDRESS: no-reply@example.com
+      SMTP_HOST: localhost
+      SMTP_PORT: 1025
+      APP_FRONTEND_URL: http://localhost:5174
 
     steps:
       - uses: actions/checkout@v4

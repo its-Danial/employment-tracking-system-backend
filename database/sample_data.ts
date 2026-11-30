@@ -187,9 +187,13 @@ export async function fillWithSampleData(
     })
     .createMany(candidateCount)
 
-  for (const visa of contractVisas) {
-    visa.allocatedVisas = allocations.get(visa.uuid) ?? 0
-    await visa.save()
+  // Through `client`: factory-made models don't keep the transaction, so `visa.save()` would
+  // run on another connection that can't see these uncommitted rows and update nothing
+  for (const [visaUuid, allocated] of allocations) {
+    await client
+      .from('contract_visas')
+      .where('uuid', visaUuid)
+      .update({ allocated_visas: allocated })
   }
 
   const activityRows = candidates.flatMap((candidate) =>

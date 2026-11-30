@@ -190,6 +190,20 @@ test.group('Platform: company details, users and demo data', (group) => {
     resetDemo.assertStatus(200)
     resetDemo.assertBodyContains({ data: { userCount: 6 } })
     resetReal.assertStatus(409)
+
+    // Every placed candidate takes one place on their visa
+    const tenantUuid = resetDemo.body().data.uuid
+    const [{ allocated }] = await db
+      .from('contract_visas')
+      .where('tenant_uuid', tenantUuid)
+      .sum('allocated_visas as allocated')
+    const [{ placed }] = await db
+      .from('candidates')
+      .where('tenant_uuid', tenantUuid)
+      .whereNotNull('contract_visa_uuid')
+      .count('* as placed')
+    assert.isAbove(Number(placed), 0)
+    assert.equal(Number(allocated), Number(placed))
   }).timeout(60_000)
 
   test('deletes a deactivated company with everything it owns, after typing its subdomain', async ({

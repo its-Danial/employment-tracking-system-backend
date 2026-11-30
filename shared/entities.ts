@@ -1,6 +1,7 @@
 /**
  * Records as the API returns them (JSON serialized: camelCase keys, dates as ISO strings)
  */
+import type { AuditAction, AuditSubject } from './audit.js'
 import type {
   CandidateActivityType,
   CandidateMedicalStatus,
@@ -334,3 +335,19 @@ export interface CreateUserRequest {
 
 /** Body of `PUT /users/:uuid`. A new password or deactivating signs the user out everywhere. */
 export type UpdateUserRequest = Partial<CreateUserRequest>
+
+/**
+ * One activity log entry. `user` and `subject.label` are null when the user or record is gone
+ * (the user's name and email are kept).
+ */
+export interface AuditLogEntry {
+  uuid: UUID
+  action: AuditAction
+  user: { uuid: UUID | null; fullName: string | null; email: string | null }
+  /** Done by the platform owner (`user` is empty) */
+  byPlatform: boolean
+  subject: { type: AuditSubject; uuid: UUID; label: string | null } | null
+  ipAddress: string | null
+  userAgent: string | null
+  createdAt: ISODateString
+}

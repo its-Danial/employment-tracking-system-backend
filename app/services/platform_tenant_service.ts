@@ -131,6 +131,9 @@ export class PlatformTenantService {
   private async removeTenant(tenant: Tenant) {
     await db.transaction(async (trx) => {
       await clearRecruitmentData(tenant.uuid, trx)
+      // The activity log refuses deletes, except for the company being deleted (migration 0020)
+      await trx.rawQuery("select set_config('ets.deleting_tenant', ?, true)", [tenant.uuid])
+      await trx.from('audit_logs').where('tenant_uuid', tenant.uuid).delete()
       await trx
         .from('auth_access_tokens')
         .whereIn('tokenable_id', trx.from('users').select('uuid').where('tenant_uuid', tenant.uuid))

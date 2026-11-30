@@ -49,4 +49,5 @@ export const middleware = router.named({
   platformTenant: () => import('#middleware/platform_tenant_middleware'),
   auth: () => import('#middleware/auth_middleware'),
   can: () => import('#middleware/can_middleware'),
+  audit: () => import('#middleware/audit_middleware'),
 })

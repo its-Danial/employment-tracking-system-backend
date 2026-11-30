@@ -1,9 +1,11 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import type Candidate from '#models/candidate'
+import { AuditService } from '#services/audit_service'
 import { CandidateFormService } from '#services/candidate_form_service'
 import { CandidateService } from '#services/candidate_service'
 import type { SuccessResponse } from '#shared/api'
+import { AUDIT_ACTION } from '#shared/audit'
 import type { CandidateFilterOptions, CandidateFormOptions } from '#shared/entities'
 import CandidateTransformer, {
   CandidateSummaryTransformer,
@@ -20,7 +22,8 @@ import {
 export default class CandidatesController {
   constructor(
     protected candidateService: CandidateService,
-    protected candidateFormService: CandidateFormService
+    protected candidateFormService: CandidateFormService,
+    protected auditService: AuditService
   ) {}
 
   async index({ request, serialize }: HttpContext) {
@@ -30,6 +33,11 @@ export default class CandidatesController {
       ...filters
     } = await request.validateUsing(listCandidatesValidator)
     const candidates = await this.candidateService.paginateCandidates(filters, page, perPage)
+    // A number search finds who holds a passport or CNIC, so it's logged (without the number).
+    // Name searches aren't, they'd fill the log with every keystroke pause.
+    if (page === 1 && /\d/.test(filters.search ?? '')) {
+      await this.auditService.record(AUDIT_ACTION.candidateSearched)
+    }
     return serialize(CandidateSummaryTransformer.paginate(candidates.all(), candidates.getMeta()))
   }
 

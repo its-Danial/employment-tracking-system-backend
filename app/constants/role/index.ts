@@ -14,6 +14,7 @@ const ADMINISTRATION_PERMISSIONS: GrantedPermission[] = [
   ...Object.values(PERMISSIONS.users),
   ...Object.values(PERMISSIONS.roles),
   PERMISSIONS.settings.update,
+  PERMISSIONS.audit.view,
 ]
 
 interface DefaultRole {

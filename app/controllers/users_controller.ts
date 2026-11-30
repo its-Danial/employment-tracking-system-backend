@@ -47,6 +47,17 @@ export default class UsersController {
     return serialize(UserTransformer.transform(user))
   }
 
+  async signOut({ request, response, tenant, auth }: HttpContext) {
+    const { params } = await request.validateUsing(userParamsValidator)
+    await this.teamService.signOutUser(tenant.uuid, params.uuid, auth.getUserOrFail().uuid)
+    return response.noContent()
+  }
+
+  async signOutAll({ response, tenant, auth }: HttpContext) {
+    await this.teamService.signOutEveryone(tenant.uuid, auth.getUserOrFail().uuid)
+    return response.noContent()
+  }
+
   async destroy({ request, response, tenant, auth }: HttpContext) {
     const { params } = await request.validateUsing(userParamsValidator)
     await this.teamService.deleteUser(tenant.uuid, params.uuid, auth.getUserOrFail().uuid)

@@ -1,10 +1,13 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import limiter from '@adonisjs/limiter/services/main'
+import db from '@adonisjs/lucid/services/db'
 import User from '#models/user'
 import { AccountService } from '#services/account_service'
+import { AuditService } from '#services/audit_service'
 import { UserService } from '#services/user_service'
 import type { SuccessResponse } from '#shared/api'
+import { AUDIT_ACTION } from '#shared/audit'
 import type { AuthSession } from '#shared/entities'
 import UserTransformer from '#transformers/user_transformer'
 import {
@@ -19,7 +22,8 @@ import {
 export default class AuthController {
   constructor(
     protected userService: UserService,
-    protected accountService: AccountService
+    protected accountService: AccountService,
+    protected auditService: AuditService
   ) {}
 
   /**
@@ -42,7 +46,8 @@ export default class AuthController {
 
   async resetPassword({ request, response }: HttpContext) {
     const { token, password } = await request.validateUsing(resetPasswordValidator)
-    await this.accountService.resetPassword(token, password)
+    const user = await this.accountService.resetPassword(token, password)
+    await this.auditService.record(AUDIT_ACTION.passwordReset, { user })
     return response.noContent()
   }
 
@@ -74,16 +79,21 @@ export default class AuthController {
     })
     const key = `login:${tenant.uuid}:${request.ip()}:${email}`
 
-    const [throttleError, user] = await loginLimiter.penalize(key, () =>
-      this.userService.verifyCredentials(email, password)
-    )
+    const [throttleError, user] = await loginLimiter
+      .penalize(key, () => this.userService.verifyCredentials(email, password))
+      .catch(async (error) => {
+        await this.auditService.record(AUDIT_ACTION.loginFailed, { email })
+        throw error
+      })
     if (throttleError) {
+      await this.auditService.record(AUDIT_ACTION.loginFailed, { email })
       const minutes = Math.ceil(throttleError.response.availableIn / 60)
       return response.header('Retry-After', throttleError.response.availableIn).tooManyRequests({
         message: i18n.t('errors.E_TOO_MANY_LOGIN_ATTEMPTS', { minutes }),
       })
     }
 
+    await this.auditService.record(AUDIT_ACTION.login, { user })
     return response.ok(await this.createSession(user, rememberMe ? '30 days' : '12 hours'))
   }
 
@@ -98,6 +108,19 @@ export default class AuthController {
   async logout({ response, auth }: HttpContext) {
     const user = auth.getUserOrFail()
     await User.accessTokens.delete(user, user.currentAccessToken.identifier)
+    await this.auditService.record(AUDIT_ACTION.logout)
+    return response.noContent()
+  }
+
+  /** Signs the user out on every other device, this one stays logged in */
+  async logoutOthers({ response, auth }: HttpContext) {
+    const user = auth.getUserOrFail()
+    await db
+      .from('auth_access_tokens')
+      .where('tokenable_id', user.uuid)
+      .whereNot('id', String(user.currentAccessToken.identifier))
+      .delete()
+    await this.auditService.record(AUDIT_ACTION.signedOutOthers)
     return response.noContent()
   }
 
@@ -118,9 +141,4 @@ export default class AuthController {
       },
     }
   }
-
-  // TODO:
-  // - Logout all sessions for a User
-  // - Logout all sessions for current Tenant
-  // - Logout everywhere except current session
 }

@@ -226,11 +226,13 @@ test.group('Platform: company details, users and demo data', (group) => {
     whileActive.assertStatus(409)
     wrongConfirmation.assertStatus(422)
     deleted.assertStatus(204)
-    for (const table of ['tenants', 'users', 'roles']) {
+    for (const table of ['tenants', 'users', 'roles', 'audit_logs']) {
       const column = table === 'tenants' ? 'uuid' : 'tenant_uuid'
       assert.isNull(await db.from(table).where(column, doomed.uuid).first(), table)
     }
     assert.isNotNull(await db.from('tenants').where('uuid', kept.uuid).first())
+    // The other company's activity log is untouched
+    assert.isNotNull(await db.from('audit_logs').where('tenant_uuid', kept.uuid).first())
     keptLogin.assertStatus(200)
   })
 

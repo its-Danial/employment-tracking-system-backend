@@ -55,6 +55,8 @@ export const PERMISSIONS = {
     delete: 'roles.delete',
   },
   settings: { update: 'settings.update' },
+  /** The activity log: who did what, and when */
+  audit: { view: 'audit.view' },
 } as const
 
 /**

@@ -44,6 +44,7 @@ export class AccountService {
     for (const accessToken of await User.accessTokens.all(user)) {
       await User.accessTokens.delete(user, accessToken.identifier)
     }
+    return user
   }
 
   async sendVerification(user: User, tenant: Tenant) {

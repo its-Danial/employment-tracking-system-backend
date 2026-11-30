@@ -76,6 +76,27 @@ export class TeamService {
     })
   }
 
+  /** Signs a user out on every device, e.g. when a laptop goes missing */
+  async signOutUser(
+    tenantUuid: Tenant['uuid'],
+    userUuid: User['uuid'],
+    actingUserUuid: User['uuid']
+  ) {
+    if (userUuid === actingUserUuid) throw conflictError('E_OWN_ACCOUNT')
+    await this.inTeamLock(tenantUuid, async (trx) => {
+      await this.signOut(await this.findUser(tenantUuid, userUuid, trx), trx)
+    })
+  }
+
+  /** Signs every user of the company out, except the one asking */
+  async signOutEveryone(tenantUuid: Tenant['uuid'], actingUserUuid: User['uuid']) {
+    await db
+      .from('auth_access_tokens')
+      .whereIn('tokenable_id', db.from('users').select('uuid').where('tenant_uuid', tenantUuid))
+      .whereNot('tokenable_id', actingUserUuid)
+      .delete()
+  }
+
   async deleteUser(
     tenantUuid: Tenant['uuid'],
     userUuid: User['uuid'],

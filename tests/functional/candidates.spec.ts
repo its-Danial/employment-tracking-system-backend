@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import { CandidateFactory } from '#database/factories/candidate_factory'
@@ -109,6 +110,71 @@ test.group('Candidates', (group) => {
       response.body().data.map((candidate: { name: string }) => candidate.name),
       ['Unfit']
     )
+  })
+
+  test('filters and counts candidates with an expired or expiring passport', async ({
+    client,
+    assert,
+  }) => {
+    const { tenant, roles } = await createTenant('acme')
+    const other = await createTenant('other')
+    const now = DateTime.now()
+    const base = { tenantUuid: tenant.uuid, passportExpiryDate: now.plus({ years: 3 }) }
+    await CandidateFactory.merge({ ...base, name: 'Fine' }).create()
+    await CandidateFactory.merge({
+      ...base,
+      name: 'Passport soon',
+      passportExpiryDate: now.plus({ months: 2 }),
+    }).create()
+    await CandidateFactory.merge({
+      ...base,
+      name: 'Old medical',
+      stage: CANDIDATE_STAGE.medical,
+      medicalStatus: CANDIDATE_MEDICAL_STATUS.fit,
+      medicalDate: now.minus({ days: 85 }),
+    }).create()
+    // Unfit, so the medical has nothing left to expire
+    await CandidateFactory.merge({
+      ...base,
+      name: 'Old unfit medical',
+      stage: CANDIDATE_STAGE.medical,
+      medicalStatus: CANDIDATE_MEDICAL_STATUS.unfit,
+      medicalDate: now.minus({ days: 85 }),
+    }).create()
+    await CandidateFactory.merge({
+      ...base,
+      name: 'Departed',
+      stage: CANDIDATE_STAGE.departed,
+      passportExpiryDate: now.minus({ days: 1 }),
+    }).create()
+    await CandidateFactory.merge({
+      tenantUuid: other.tenant.uuid,
+      passportExpiryDate: now.minus({ days: 1 }),
+    }).create()
+    const token = await createToken(await createUser(tenant, roles.viewer))
+
+    const list = await client
+      .get('/candidates')
+      .qs({ expiring: true, sortBy: 'name', sortOrder: 'asc' })
+      .header('X-Tenant', 'acme')
+      .bearerToken(token)
+    const dashboard = await client.get('/dashboard').header('X-Tenant', 'acme').bearerToken(token)
+
+    list.assertStatus(200)
+    assert.deepEqual(
+      list.body().data.map((candidate: { name: string }) => candidate.name),
+      // Medical warnings are off for now (DOCUMENT_VALIDITY.medicalWarnings)
+      ['Passport soon']
+    )
+    assert.deepEqual(
+      list
+        .body()
+        .data.map((candidate: { expiryWarnings: { type: string }[] }) =>
+          candidate.expiryWarnings.map((warning) => warning.type)
+        ),
+      [['passport_expiring']]
+    )
+    assert.equal(dashboard.body().data.expiringCount, 1)
   })
 
   test('viewers without the permission cannot list agents', async ({ client }) => {

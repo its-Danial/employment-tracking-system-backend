@@ -35,6 +35,7 @@ const newCandidate = (overrides = {}) => ({
   fatherName: 'Nadeem Akhtar',
   dateOfBirth: '1995-04-12',
   passportNumber: 'ab1234567',
+  passportExpiryDate: '2031-04-11',
   cnicNumber: '35202-1234567-1',
   phoneNumber: '+92 300 1234567',
   ...overrides,

@@ -20,12 +20,14 @@ export class CandidateSummaryTransformer extends BaseTransformer<CandidateModel>
       name: this.resource.name,
       fatherName: this.resource.fatherName,
       passportNumber: this.resource.passportNumber,
+      passportExpiryDate: this.resource.passportExpiryDate?.toISODate() ?? null,
       phoneNumber: this.resource.phoneNumber,
       stage: this.resource.stage,
       medicalStatus: this.resource.medicalStatus,
       visaStatus: this.resource.visaStatus,
       flightDate: this.resource.flightDate?.toISODate() ?? null,
       flightNumber: this.resource.flightNumber,
+      expiryWarnings: this.resource.expiryWarnings,
       trade: contractVisa?.trade
         ? { uuid: contractVisa.trade.uuid, name: contractVisa.trade.name }
         : null,

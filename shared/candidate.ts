@@ -116,3 +116,104 @@ export const PAYMENT_METHOD = {
 
 export type PaymentKind = ObjectValues<typeof PAYMENT_KIND>
 export type PaymentMethod = ObjectValues<typeof PAYMENT_METHOD>
+
+/**
+ * How long documents stay usable. Saudi Arabia (like most Gulf countries) wants at least six
+ * months left on a passport. A GAMCA medical is taken to last 90 days, not yet confirmed with
+ * the office, so medical warnings are off until it is.
+ */
+export const DOCUMENT_VALIDITY = {
+  passportMinMonths: 6,
+  /** Turn on once the 90 days are confirmed */
+  medicalWarnings: false as boolean,
+  medicalDays: 90,
+  /** Warn this many days before the medical runs out */
+  medicalWarnDays: 14,
+} as const
+
+export const EXPIRY_WARNING = {
+  passportExpired: 'passport_expired',
+  /** Less than `passportMinMonths` left */
+  passportExpiring: 'passport_expiring',
+  medicalExpired: 'medical_expired',
+  medicalExpiring: 'medical_expiring',
+} as const
+
+export type ExpiryWarningType = ObjectValues<typeof EXPIRY_WARNING>
+
+/** `YYYY-MM-DD` dates only, worked out in UTC so the result doesn't depend on the time zone */
+const toUtc = (date: string) => new Date(`${date}T00:00:00Z`)
+const toDate = (date: Date) => date.toISOString().slice(0, 10)
+
+export function addDays(date: string, days: number) {
+  const result = toUtc(date)
+  result.setUTCDate(result.getUTCDate() + days)
+  return toDate(result)
+}
+
+/** 31 August plus six months is 28 (or 29) February, not 3 March */
+export function addMonths(date: string, months: number) {
+  const result = toUtc(date)
+  const day = result.getUTCDate()
+  result.setUTCDate(1)
+  result.setUTCMonth(result.getUTCMonth() + months)
+  const lastDay = new Date(
+    Date.UTC(result.getUTCFullYear(), result.getUTCMonth() + 1, 0)
+  ).getUTCDate()
+  result.setUTCDate(Math.min(day, lastDay))
+  return toDate(result)
+}
+
+/** The last day the medical counts, null until a fit result is recorded */
+export function medicalExpiryDate(candidate: {
+  medicalStatus: CandidateMedicalStatus
+  medicalDate: string | null
+}) {
+  if (candidate.medicalStatus !== CANDIDATE_MEDICAL_STATUS.fit || !candidate.medicalDate) {
+    return null
+  }
+  return addDays(candidate.medicalDate, DOCUMENT_VALIDITY.medicalDays)
+}
+
+/**
+ * Dates that start a warning: a passport expiring before `passportBefore`, or a medical expiring
+ * before `medicalBefore`. The candidate list filter uses the same cut-offs in SQL.
+ */
+export function expiryCutoffs(today: string) {
+  return {
+    passportBefore: addMonths(today, DOCUMENT_VALIDITY.passportMinMonths),
+    medicalBefore: addDays(today, DOCUMENT_VALIDITY.medicalWarnDays),
+  }
+}
+
+/**
+ * Passport and medical problems for a candidate who hasn't departed yet. Only warns, it never
+ * stops a step being recorded.
+ */
+export function expiryWarnings(
+  candidate: {
+    stage: CandidateStage
+    passportExpiryDate: string | null
+    medicalStatus: CandidateMedicalStatus
+    medicalDate: string | null
+  },
+  today: string
+): { type: ExpiryWarningType; date: string }[] {
+  if (candidate.stage === CANDIDATE_STAGE.departed) return []
+
+  const cutoffs = expiryCutoffs(today)
+  const warnings: { type: ExpiryWarningType; date: string }[] = []
+  const passport = candidate.passportExpiryDate
+  if (passport && passport < today) {
+    warnings.push({ type: EXPIRY_WARNING.passportExpired, date: passport })
+  } else if (passport && passport < cutoffs.passportBefore) {
+    warnings.push({ type: EXPIRY_WARNING.passportExpiring, date: passport })
+  }
+  const medical = DOCUMENT_VALIDITY.medicalWarnings ? medicalExpiryDate(candidate) : null
+  if (medical && medical < today) {
+    warnings.push({ type: EXPIRY_WARNING.medicalExpired, date: medical })
+  } else if (medical && medical < cutoffs.medicalBefore) {
+    warnings.push({ type: EXPIRY_WARNING.medicalExpiring, date: medical })
+  }
+  return warnings
+}

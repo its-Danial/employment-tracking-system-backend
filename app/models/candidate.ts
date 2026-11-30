@@ -18,6 +18,9 @@ import {
   type CandidateStage,
   type CandidateStep,
   type CandidateVisaStatus,
+  DOCUMENT_VALIDITY,
+  expiryCutoffs,
+  expiryWarnings,
 } from '#shared/candidate'
 import { encrypted, lookupHash } from '#utils/sensitive_data'
 
@@ -47,6 +50,9 @@ export default class Candidate extends BaseTenantModel {
 
   @column({ serializeAs: null })
   declare passportNumberHash: string
+
+  @column.date()
+  declare passportExpiryDate: DateTime | null
 
   @column(encrypted)
   declare cnicNumber: string
@@ -167,6 +173,40 @@ export default class Candidate extends BaseTenantModel {
         return null
     }
   }
+
+  /** Passport and medical warnings as of today, see `expiryWarnings` */
+  get expiryWarnings() {
+    return expiryWarnings(
+      {
+        stage: this.stage,
+        passportExpiryDate: this.passportExpiryDate?.toISODate() ?? null,
+        medicalStatus: this.medicalStatus,
+        medicalDate: this.medicalDate?.toISODate() ?? null,
+      },
+      DateTime.now().toISODate()!
+    )
+  }
+
+  /**
+   * Candidates with at least one expiry warning, the SQL twin of `expiryWarnings`
+   */
+  static withExpiryWarnings = scope((query: ModelQueryBuilderContract<typeof Candidate>) => {
+    const { passportBefore, medicalBefore } = expiryCutoffs(DateTime.now().toISODate()!)
+    // A medical expires `medicalDays` after it was taken
+    const medicalTakenBefore = DateTime.fromISO(medicalBefore)
+      .minus({ days: DOCUMENT_VALIDITY.medicalDays })
+      .toISODate()!
+    query.whereNot('stage', CANDIDATE_STAGE.departed).where((q) => {
+      q.where('passport_expiry_date', '<', passportBefore)
+      if (DOCUMENT_VALIDITY.medicalWarnings) {
+        q.orWhere((medical) =>
+          medical
+            .where('medical_status', CANDIDATE_MEDICAL_STATUS.fit)
+            .where('medical_date', '<', medicalTakenBefore)
+        )
+      }
+    })
+  })
 
   /**
    * Loads what lists show next to a candidate: their agent, and the visa they are placed on

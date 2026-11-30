@@ -56,6 +56,7 @@ export class CandidateService {
     companyUuid,
     tradeUuid,
     needsAttention,
+    expiring,
     sortBy = 'updatedAt',
     sortOrder = 'desc',
   }: CandidateFilters) {
@@ -75,6 +76,7 @@ export class CandidateService {
           .orWhere('visa_status', CANDIDATE_VISA_STATUS.rejected)
       )
     }
+    if (expiring) query.apply((scopes) => scopes.withExpiryWarnings())
     if (companyUuid) {
       query.whereHas('contractVisa', (visa) =>
         visa.whereHas('contract', (contract) => contract.where('company_uuid', companyUuid))

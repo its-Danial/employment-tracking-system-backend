@@ -166,6 +166,10 @@ export async function fillWithSampleData(
     .client(client)
     .tap((candidate, { faker }) => {
       applyPipelineProgress(candidate, faker)
+      // A few passports run out soon, so the expiry warnings have something to show
+      if (faker.datatype.boolean({ probability: 0.08 })) {
+        candidate.passportExpiryDate = DateTime.fromJSDate(faker.date.soon({ days: 150 }))
+      }
       candidate.agentUuid =
         faker.helpers.maybe(() => faker.helpers.arrayElement(agents).uuid, {
           probability: 0.7,

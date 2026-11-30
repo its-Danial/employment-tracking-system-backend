@@ -17,6 +17,8 @@ export const listCandidatesValidator = vine.compile(
     tradeUuid: vine.string().uuid().optional(),
     /** Only candidates who are medically unfit or had their visa rejected */
     needsAttention: vine.boolean().optional(),
+    /** Only candidates with a passport or medical expired or running out */
+    expiring: vine.boolean().optional(),
   })
 )
 
@@ -46,6 +48,8 @@ const candidateFields = (whereNot?: typeof excludeRouteRecord) => ({
       transform: lookupHash,
       whereNot,
     }),
+  // An expired passport can still be recorded, the candidate then shows a warning
+  passportExpiryDate: day().afterField('dateOfBirth'),
   cnicNumber: vine
     .string()
     .trim()

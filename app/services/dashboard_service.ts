@@ -20,7 +20,7 @@ const extra = (row: { $extras: Record<string, unknown> } | undefined, key: strin
  */
 export class DashboardService {
   async getDashboard() {
-    const [stageRows, departed, blocked, visas, upcomingFlights, recentActivity] =
+    const [stageRows, departed, blocked, expiring, visas, upcomingFlights, recentActivity] =
       await Promise.all([
         Candidate.query().select('stage').count('* as total').groupBy('stage'),
         Candidate.query()
@@ -33,6 +33,9 @@ export class DashboardService {
               .where('medical_status', CANDIDATE_MEDICAL_STATUS.unfit)
               .orWhere('visa_status', CANDIDATE_VISA_STATUS.rejected)
           )
+          .count('* as total'),
+        Candidate.query()
+          .apply((scopes) => scopes.withExpiryWarnings())
           .count('* as total'),
         ContractVisa.query().sum('total_visas as total').sum('allocated_visas as allocated'),
         Candidate.query()
@@ -64,6 +67,7 @@ export class DashboardService {
       stageCounts,
       departedLast30Days: extra(departed[0], 'total'),
       blockedCount: extra(blocked[0], 'total'),
+      expiringCount: extra(expiring[0], 'total'),
       visas: { total: extra(visas[0], 'total'), allocated: extra(visas[0], 'allocated') },
       upcomingFlights,
       recentActivity,

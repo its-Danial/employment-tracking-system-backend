@@ -61,6 +61,10 @@ export const CandidateFactory = factory
       fatherName: pakistaniName(),
       dateOfBirth: DateTime.fromJSDate(faker.date.birthdate({ mode: 'age', min: 21, max: 45 })),
       passportNumber: `${faker.string.alpha({ length: 2, casing: 'upper' })}${faker.string.numeric(7)}`,
+      // Pakistani passports last 5 or 10 years, so most have a few years left
+      passportExpiryDate: DateTime.fromJSDate(faker.date.soon({ days: 365 * 5 })).plus({
+        months: 7,
+      }),
       cnicNumber: `${faker.string.numeric(5)}-${faker.string.numeric(7)}-${faker.string.numeric(1)}`,
       phoneNumber: `+92 3${faker.string.numeric(2)} ${faker.string.numeric(7)}`,
       stage: CANDIDATE_STAGE.registered,

@@ -57,10 +57,19 @@ export class CandidateFormService {
     }
   }
 
-  async createCandidate({ contractVisaUuid, dateOfBirth, ...data }: CandidateData) {
+  async createCandidate({
+    contractVisaUuid,
+    dateOfBirth,
+    passportExpiryDate,
+    ...data
+  }: CandidateData) {
     return db.transaction(async (trx) => {
       const candidate = new Candidate().useTransaction(trx)
-      candidate.merge({ ...data, dateOfBirth: toDay(dateOfBirth) })
+      candidate.merge({
+        ...data,
+        dateOfBirth: toDay(dateOfBirth),
+        passportExpiryDate: toDay(passportExpiryDate),
+      })
       await this.place(candidate, contractVisaUuid ?? null, trx)
       await candidate.save()
       await this.log(candidate, CANDIDATE_ACTIVITY.created, trx)
@@ -72,6 +81,7 @@ export class CandidateFormService {
     params,
     contractVisaUuid,
     dateOfBirth,
+    passportExpiryDate,
     ...data
   }: Infer<typeof updateCandidateValidator>) {
     return db.transaction(async (trx) => {
@@ -79,7 +89,11 @@ export class CandidateFormService {
         .where('uuid', params.uuid)
         .forUpdate()
         .firstOrFail()
-      candidate.merge({ ...data, dateOfBirth: toDay(dateOfBirth) })
+      candidate.merge({
+        ...data,
+        dateOfBirth: toDay(dateOfBirth),
+        passportExpiryDate: toDay(passportExpiryDate),
+      })
       if (contractVisaUuid !== undefined) await this.place(candidate, contractVisaUuid, trx)
       await candidate.save()
       await this.log(candidate, CANDIDATE_ACTIVITY.updated, trx)

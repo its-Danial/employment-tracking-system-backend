@@ -9,7 +9,7 @@ export type AccountMailKind = 'reset_password' | 'verify_email' | 'welcome'
 /** Passport green, used when the company hasn't picked a colour */
 const DEFAULT_COLOR = '#0e4a3a'
 
-/** "Al-Hazam (Demo)" → "AH", like the company mark in the app */
+/** "Al-Hazam (Demo)" → "AH" */
 const initialsOf = (name: string) =>
   name
     .replace(/\(.*?\)/g, '')
@@ -19,10 +19,7 @@ const initialsOf = (name: string) =>
     .map((word) => word[0]!.toUpperCase())
     .join('')
 
-/**
- * White or ink text on the company colour, whichever reads better. A company can pick a light
- * colour, and white on it would fail contrast.
- */
+/** White or ink text, whichever has more contrast on the company colour */
 function textOn(hex: string) {
   const channel = (offset: number) => {
     const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255
@@ -33,10 +30,7 @@ function textOn(hex: string) {
   return luminance < 0.18 ? '#ffffff' : '#0f1714'
 }
 
-/**
- * Emails about a staff member's own account: a heading, a short paragraph and one button.
- * Written in the language the request came in, branded with the company's name and colour.
- */
+/** Account emails for staff, in the request's language and the company's colour */
 export default class AccountMail extends BaseMail {
   constructor(
     readonly user: User,

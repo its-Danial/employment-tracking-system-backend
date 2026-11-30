@@ -176,8 +176,8 @@ export function medicalExpiryDate(candidate: {
 }
 
 /**
- * Dates that start a warning: a passport expiring before `passportBefore`, or a medical expiring
- * before `medicalBefore`. The candidate list filter uses the same cut-offs in SQL.
+ * A passport expiring before `passportBefore`, or a medical expiring before `medicalBefore`,
+ * gets a warning. Also used by the SQL filter.
  */
 export function expiryCutoffs(today: string) {
   return {
@@ -187,8 +187,7 @@ export function expiryCutoffs(today: string) {
 }
 
 /**
- * Passport and medical problems for a candidate who hasn't departed yet. Only warns, it never
- * stops a step being recorded.
+ * Passport and medical warnings for a candidate who hasn't departed. Never blocks a step.
  */
 export function expiryWarnings(
   candidate: {

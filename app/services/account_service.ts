@@ -17,9 +17,8 @@ const invalidLink = () => {
 }
 
 /**
- * The account emails: password reset, email verification after sign-up, and the welcome email
- * when an admin adds someone. Emails go out in the background (`sendLater`), so a request for
- * an unknown email answers just as fast as one for a real account.
+ * Password reset, email verification and welcome emails. Sent with `sendLater`, so an unknown
+ * email answers as fast as a real one.
  */
 export class AccountService {
   /** Sends a reset link to an active user. Says nothing about whether the email exists. */
@@ -31,8 +30,7 @@ export class AccountService {
   }
 
   /**
-   * Sets the new password and logs the user out everywhere. Opening the link proves they own
-   * the inbox, so an unverified sign-up counts as verified too.
+   * Sets the new password and logs the user out everywhere. Also marks the email verified.
    */
   async resetPassword(token: string, password: string) {
     const record = await UserToken.findValid(token, USER_TOKEN_TYPE.passwordReset)
@@ -60,7 +58,7 @@ export class AccountService {
     await this.sendVerification(user, tenant)
   }
 
-  /** Marks the email verified and returns the user, so the caller can log them in */
+  /** Marks the email verified and returns the user */
   async verifyEmail(token: string) {
     const record = await UserToken.findValid(token, USER_TOKEN_TYPE.emailVerification)
     if (!record?.user.isActive) throw invalidLink()
@@ -86,7 +84,6 @@ export class AccountService {
     token: string | null
   ) {
     const link = companyLink(tenant, path, token ? { token } : {})
-    // Written in the language of the request that caused it
     const locale = HttpContext.get()?.i18n.locale ?? 'en'
     await mail.sendLater(new AccountMail(user, tenant, kind, link, locale))
   }

@@ -1,9 +1,8 @@
 import { BaseSchema } from '@adonisjs/lucid/schema'
 
 /**
- * Users added by an admin (team page, platform page, seeds) count as verified, so the column
- * defaults to now. Only self sign-up stores null and sends a verification email.
- * Existing users get the default too.
+ * Defaults to now, so existing users and users added by an admin count as verified. Only self
+ * sign-up stores null.
  */
 export default class extends BaseSchema {
   protected tableName = 'users'

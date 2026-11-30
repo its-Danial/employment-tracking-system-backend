@@ -1,9 +1,5 @@
 <!doctype html>
-{{--
-  Account emails in the app's passport style: paper page, white card with a 1px border and no
-  shadow, the company colour as the cover band and button, one gold printed line.
-  Tables and inline styles only, so Outlook and Gmail render it the same.
---}}
+{{-- Tables and inline styles only, so Outlook and Gmail render it the same --}}
 <html lang="{{ lang }}" dir="{{ dir }}">
   <head>
     <meta charset="utf-8" />
@@ -15,7 +11,7 @@
   <body
     style="margin: 0; padding: 0; background-color: #f6f7f4; font-family: 'Schibsted Grotesk', 'Segoe UI', Arial, 'Noto Naskh Arabic', sans-serif; color: #1a201d;"
   >
-    {{-- Inbox preview line, hidden in the email itself --}}
+    {{-- Inbox preview text --}}
     <div style="display: none; max-height: 0; overflow: hidden; opacity: 0;">{{ body }}</div>
 
     <table
@@ -38,7 +34,7 @@
             dir="{{ dir }}"
             style="max-width: 560px;"
           >
-            {{-- Company mark and name, like the app's sidebar --}}
+            {{-- Company mark and name --}}
             <tr>
               <td style="padding: 0 4px 16px;" align="{{ start }}">
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0">
@@ -62,14 +58,13 @@
                 </table>
               </td>
             </tr>
-            {{-- The card --}}
             <tr>
               <td
                 bgcolor="#ffffff"
                 style="background-color: #ffffff; border: 1px solid #dde2dc; border-radius: 12px; overflow: hidden;"
               >
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                  {{-- Cover band in the company colour, with the gold printed line under it --}}
+                  {{-- Company colour band and gold line --}}
                   <tr>
                     <td
                       height="6"
@@ -99,7 +94,7 @@
                         {{ heading }}
                       </h1>
                       <p style="margin: 0 0 28px; color: #1a201d;">{{ body }}</p>
-                      {{-- Bulletproof button: the cell carries the colour so Outlook shows it too --}}
+                      {{-- Colour on the cell too, for Outlook --}}
                       <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                         <tr>
                           <td
@@ -121,7 +116,7 @@
                       <p style="margin: 28px 0 0; font-size: 14px; color: #57615a;">{{ note }}</p>
                     </td>
                   </tr>
-                  {{-- Plain link for when the button doesn't work, on the paper colour --}}
+                  {{-- Fallback link --}}
                   <tr>
                     <td
                       bgcolor="#f6f7f4"

@@ -13,7 +13,7 @@ export class UserService {
    * Users without a role can log in but have no permissions until an admin assigns one
    */
   async createUser(payload: Infer<typeof registerValidator>) {
-    // Unverified until they click the link in the email AccountService sends
+    // Unverified until the email link is clicked
     return User.create({ roleUuid: null, emailVerifiedAt: null, ...payload })
   }
 

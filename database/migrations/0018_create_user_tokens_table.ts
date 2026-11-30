@@ -1,9 +1,6 @@
 import { BaseSchema } from '@adonisjs/lucid/schema'
 
-/**
- * One-time links sent by email (password reset, email verification). Only a hash of the token
- * is stored, so a database leak can't be used to reset passwords.
- */
+/** One-time email links (password reset, email verification). Only the token hash is stored. */
 export default class extends BaseSchema {
   protected tableName = 'user_tokens'
 

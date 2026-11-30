@@ -17,7 +17,7 @@ export default class InvalidCredentialsException extends Exception {
   }
 
   async handle(error: this, { response, i18n }: HttpContext) {
-    // The code lets the login page offer the right next step, e.g. resending the verification
+    // e.g. E_EMAIL_NOT_VERIFIED
     const code = error.identifier.replace('errors.', '')
     response.status(error.status).send({ message: i18n.t(error.identifier), code })
   }

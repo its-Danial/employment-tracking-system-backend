@@ -1,9 +1,6 @@
 import { BaseSchema } from '@adonisjs/lucid/schema'
 
-/**
- * Passport expiry, for the expiry warnings. Nullable because existing candidates don't have it
- * yet, the form asks for it from now on.
- */
+/** Nullable because existing candidates don't have it yet */
 export default class extends BaseSchema {
   protected tableName = 'candidates'
 

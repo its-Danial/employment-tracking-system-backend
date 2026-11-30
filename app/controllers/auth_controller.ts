@@ -24,7 +24,7 @@ export default class AuthController {
 
   /**
    * Self registered users get no role, so they can't see anything until an admin assigns one.
-   * They can log in once they've clicked the link in the verification email.
+   * They can log in once the email is verified.
    */
   async register({ request, response, tenant }: HttpContext) {
     const payload = await request.validateUsing(registerValidator)
@@ -46,7 +46,7 @@ export default class AuthController {
     return response.noContent()
   }
 
-  /** Confirms the email and logs the user in, so the link takes them straight into the app */
+  /** Confirms the email and logs the user in */
   async verifyEmail({ request, response }: HttpContext) {
     const { token } = await request.validateUsing(verifyEmailValidator)
     const user = await this.accountService.verifyEmail(token)

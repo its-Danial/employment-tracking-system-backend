@@ -1,5 +1,6 @@
 import vine from '@vinejs/vine'
 import {
+  BILLED_TO,
   CANDIDATE_MEDICAL_STATUS,
   CANDIDATE_STAGE_ORDER,
   CANDIDATE_STEP,
@@ -57,11 +58,23 @@ const candidateFields = (whereNot?: typeof excludeRouteRecord) => ({
     .isUnique({ table: 'candidates', column: 'cnic_number_hash', transform: lookupHash, whereNot }),
   phoneNumber: vine.string().trim().maxLength(30).nullable().optional(),
   agentUuid: existingUuid('agents').nullable().optional(),
+  billedTo: vine.enum(Object.values(BILLED_TO)).optional(),
   contractVisaUuid: existingUuid('contract_visas').nullable().optional(),
   notes: vine.string().trim().maxLength(2000).nullable().optional(),
 })
 
-export const createCandidateValidator = vine.compile(vine.object(candidateFields()))
+export const createCandidateValidator = vine.compile(
+  vine.object({
+    ...candidateFields(),
+    agentCharge: vine
+      .object({
+        amount: vine.number().withoutDecimals().min(1).max(10_000_000),
+        description: vine.string().trim().minLength(1).maxLength(120),
+      })
+      .nullable()
+      .optional(),
+  })
+)
 
 export const updateCandidateValidator = vine.compile(
   vine.object({

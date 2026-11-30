@@ -35,6 +35,7 @@ export class CandidateSummaryTransformer extends BaseTransformer<CandidateModel>
         ? { uuid: company.uuid, name: company.name, country: company.country }
         : null,
       agent: agent ? { uuid: agent.uuid, name: agent.name } : null,
+      billedTo: this.resource.billedTo,
       createdAt: this.resource.createdAt.toISO()!,
       updatedAt: this.resource.updatedAt.toISO()!,
     }

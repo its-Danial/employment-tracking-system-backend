@@ -2,7 +2,9 @@ import { BaseTransformer } from '@adonisjs/core/transformers'
 import type AgentModel from '#models/agent'
 import type CompanyModel from '#models/company'
 import type ContractModel from '#models/contract'
+import { accountSummaryOf } from '#services/agent_account_service'
 import type { Agent, Company, Contract } from '#shared/entities'
+import { canSeeMoney } from '#utils/money_access'
 
 const extra = (model: { $extras: Record<string, unknown> }, key: string) =>
   Number(model.$extras[key] ?? 0)
@@ -59,10 +61,11 @@ export class ContractTransformer extends BaseTransformer<ContractModel> {
 }
 
 /**
- * Needs the candidate counts selected (see AgentService.paginateAgents)
+ * Needs the candidate counts and account selected (see AgentService.paginateAgents)
  */
 export class AgentTransformer extends BaseTransformer<AgentModel> {
   toObject(): Agent {
+    const money = canSeeMoney()
     return {
       uuid: this.resource.uuid,
       name: this.resource.name,
@@ -71,8 +74,11 @@ export class AgentTransformer extends BaseTransformer<AgentModel> {
       hireDate: this.resource.hireDate?.toISODate() ?? null,
       notes: this.resource.notes,
       isActive: this.resource.isActive,
+      candidateFee: money ? this.resource.candidateFee : null,
+      paymentTermsDays: this.resource.paymentTermsDays,
       candidatesCount: extra(this.resource, 'candidates_count'),
       departedCount: extra(this.resource, 'departed_count'),
+      account: money ? accountSummaryOf(this.resource) : null,
       createdAt: this.resource.createdAt.toISO()!,
       updatedAt: this.resource.updatedAt.toISO()!,
     }

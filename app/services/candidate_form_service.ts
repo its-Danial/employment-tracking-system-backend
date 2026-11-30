@@ -5,18 +5,22 @@ import { type Infer } from '@vinejs/vine/types'
 import Agent from '#models/agent'
 import Candidate from '#models/candidate'
 import CandidateActivity from '#models/candidate_activity'
+import CandidatePayment from '#models/candidate_payment'
 import ContractVisa from '#models/contract_visa'
 import {
+  BILLED_TO,
   CANDIDATE_ACTIVITY,
   CANDIDATE_MEDICAL_STATUS,
   CANDIDATE_STAGE,
   CANDIDATE_STEP,
   CANDIDATE_VISA_STATUS,
   type CandidateActivityType,
+  PAYMENT_KIND,
 } from '#shared/candidate'
 import { CONTRACT_STATUS } from '#shared/contract'
 import type { CandidateFormOptions } from '#shared/entities'
 import { fieldError } from '#utils/errors'
+import { canSeeMoney } from '#utils/money_access'
 import {
   type createCandidateValidator,
   type recordCandidateStepValidator,
@@ -44,7 +48,11 @@ export class CandidateFormService {
         .orderBy('created_at'),
     ])
     return {
-      agents: agents.map(({ uuid, name }) => ({ uuid, name })),
+      agents: agents.map(({ uuid, name, candidateFee }) => ({
+        uuid,
+        name,
+        candidateFee: canSeeMoney() ? candidateFee : null,
+      })),
       visas: visas.map((visa) => ({
         uuid: visa.uuid,
         visaNumber: visa.visaNumber,
@@ -57,22 +65,45 @@ export class CandidateFormService {
     }
   }
 
+  /** `agentCharge` puts a first charge (usually the agent's agreed fee) on the agent's account */
   async createCandidate({
     contractVisaUuid,
     dateOfBirth,
     passportExpiryDate,
+    agentCharge,
     ...data
   }: CandidateData) {
+    const billedTo = this.billedTo(data)
+    if (agentCharge && billedTo !== BILLED_TO.agent) {
+      throw fieldError('agentCharge', 'agentChargeNeedsAgent')
+    }
     return db.transaction(async (trx) => {
       const candidate = new Candidate().useTransaction(trx)
       candidate.merge({
         ...data,
+        billedTo,
         dateOfBirth: toDay(dateOfBirth),
         passportExpiryDate: toDay(passportExpiryDate),
       })
       await this.place(candidate, contractVisaUuid ?? null, trx)
       await candidate.save()
       await this.log(candidate, CANDIDATE_ACTIVITY.created, trx)
+
+      if (agentCharge && candidate.agentUuid) {
+        const agent = await Agent.findOrFail(candidate.agentUuid, { client: trx })
+        const today = DateTime.now().startOf('day')
+        await CandidatePayment.create(
+          {
+            ...agentCharge,
+            kind: PAYMENT_KIND.charge,
+            candidateUuid: candidate.uuid,
+            agentUuid: agent.uuid,
+            paidOn: today,
+            dueOn: today.plus({ days: agent.paymentTermsDays }),
+          },
+          { client: trx }
+        )
+      }
       return candidate
     })
   }
@@ -89,8 +120,12 @@ export class CandidateFormService {
         .where('uuid', params.uuid)
         .forUpdate()
         .firstOrFail()
+      // Kept as it was unless picked, and back to the candidate when the agent is removed
+      const agentUuid = data.agentUuid === undefined ? candidate.agentUuid : data.agentUuid
+      const billedTo = data.billedTo ?? (agentUuid ? candidate.billedTo : BILLED_TO.candidate)
       candidate.merge({
         ...data,
+        billedTo: this.billedTo({ agentUuid, billedTo }),
         dateOfBirth: toDay(dateOfBirth),
         passportExpiryDate: toDay(passportExpiryDate),
       })
@@ -221,6 +256,16 @@ export class CandidateFormService {
       }
     }
     candidate.contractVisaUuid = contractVisaUuid
+  }
+
+  /**
+   * Who the candidate's charges go to: their agent unless picked otherwise. Only a candidate
+   * with an agent can be billed to one.
+   */
+  private billedTo({ agentUuid, billedTo }: Pick<CandidateData, 'agentUuid' | 'billedTo'>) {
+    if (!billedTo) return agentUuid ? BILLED_TO.agent : BILLED_TO.candidate
+    if (billedTo === BILLED_TO.agent && !agentUuid) throw fieldError('billedTo', 'agentRequired')
+    return billedTo
   }
 
   private async log(

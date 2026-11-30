@@ -4,8 +4,7 @@ import { column, hasMany } from '@adonisjs/lucid/orm'
 import type { HasMany } from '@adonisjs/lucid/types/relations'
 import BaseTenantModel from '#models/base/base_tenant_model'
 import Candidate from '#models/candidate'
-
-const toNullableNumber = (value: string | null) => (value === null ? null : Number(value))
+import CandidatePayment from '#models/candidate_payment'
 
 export default class Agent extends BaseTenantModel {
   @column({ isPrimary: true })
@@ -20,12 +19,13 @@ export default class Agent extends BaseTenantModel {
   @column()
   declare contactEmail: string | null
 
-  // pg returns decimal columns as strings to avoid precision loss; these values are small enough
-  @column({ consume: toNullableNumber })
-  declare commissionRate: number | null
+  /** Agreed amount charged per candidate, whole rupees */
+  @column()
+  declare candidateFee: number | null
 
-  @column({ consume: toNullableNumber })
-  declare fee: number | null
+  /** Days the agent has to pay a charge */
+  @column()
+  declare paymentTermsDays: number
 
   @column.date()
   declare hireDate: DateTime | null
@@ -44,4 +44,8 @@ export default class Agent extends BaseTenantModel {
 
   @hasMany(() => Candidate)
   declare candidates: HasMany<typeof Candidate>
+
+  /** Entries on the agent's account */
+  @hasMany(() => CandidatePayment)
+  declare payments: HasMany<typeof CandidatePayment>
 }

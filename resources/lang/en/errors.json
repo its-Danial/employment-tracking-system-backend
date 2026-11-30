@@ -13,7 +13,7 @@
   "E_LAST_ADMIN": "The company needs at least one active admin. Make someone else an admin first.",
   "E_USER_HAS_HISTORY": "This user has recorded work, so they can't be deleted. Deactivate them instead.",
   "E_NOT_DEMO": "Only demo companies can have their data reset.",
-  "E_AGENT_IN_USE": "This agent has candidates, so they can't be deleted. Mark them inactive instead.",
+  "E_AGENT_IN_USE": "This agent has candidates or money on their account, so they can't be deleted. Mark them inactive instead.",
   "E_COMPANY_IN_USE": "This employer has contracts. Delete its contracts first.",
   "E_TRADE_IN_USE": "This trade is used on contract visas, so it can't be deleted.",
   "E_CONTRACT_IN_USE": "Candidates are placed on this contract's visas. Move them to another visa first.",

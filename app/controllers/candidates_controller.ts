@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { hasPermission } from '#abilities/main'
 import type Candidate from '#models/candidate'
 import { AuditService } from '#services/audit_service'
 import { CandidateFormService } from '#services/candidate_form_service'
@@ -7,6 +8,7 @@ import { CandidateService } from '#services/candidate_service'
 import type { SuccessResponse } from '#shared/api'
 import { AUDIT_ACTION } from '#shared/audit'
 import type { CandidateFilterOptions, CandidateFormOptions } from '#shared/entities'
+import { PERMISSIONS } from '#shared/permissions'
 import CandidateTransformer, {
   CandidateSummaryTransformer,
 } from '#transformers/candidate_transformer'
@@ -61,9 +63,16 @@ export default class CandidatesController {
     return { data: await this.candidateFormService.getFormOptions() }
   }
 
-  async store({ request, response, serialize }: HttpContext) {
+  /** A first charge on the agent's account is money, so it needs `payments.create` too */
+  async store({ request, response, bouncer, serialize }: HttpContext) {
     const payload = await request.validateUsing(createCandidateValidator)
+    if (payload.agentCharge) await bouncer.authorize(hasPermission, PERMISSIONS.payments.create)
     const candidate = await this.candidateFormService.createCandidate(payload)
+    if (payload.agentCharge && candidate.agentUuid) {
+      await this.auditService.record(AUDIT_ACTION.agentPaymentCreated, {
+        subjectUuid: candidate.agentUuid,
+      })
+    }
     response.status(201)
     return this.showCandidate(candidate.uuid, serialize)
   }

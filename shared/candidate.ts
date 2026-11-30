@@ -118,6 +118,33 @@ export type PaymentKind = ObjectValues<typeof PAYMENT_KIND>
 export type PaymentMethod = ObjectValues<typeof PAYMENT_METHOD>
 
 /**
+ * Who the company collects a candidate's charges from. Most candidates come through an agent,
+ * who is billed and pays in instalments on their own account.
+ */
+export const BILLED_TO = {
+  agent: 'agent',
+  candidate: 'candidate',
+} as const
+
+export type BilledTo = ObjectValues<typeof BILLED_TO>
+
+/**
+ * Where an agent's charges for a candidate or contract stand, matching the aging bar: fully
+ * paid, something left but not due yet, or something past its due date. An agent's payments
+ * clear their charges oldest due date first.
+ */
+export const CHARGE_STATUS = {
+  paid: 'paid',
+  notDue: 'not_due',
+  overdue: 'overdue',
+} as const
+
+export type ChargeStatus = ObjectValues<typeof CHARGE_STATUS>
+
+/** Days after the charge an agent has to pay, unless the agent has their own terms */
+export const DEFAULT_PAYMENT_TERMS_DAYS = 30
+
+/**
  * How long documents stay usable. Saudi Arabia (like most Gulf countries) wants at least six
  * months left on a passport. A GAMCA medical is taken to last 90 days, not yet confirmed with
  * the office, so medical warnings are off until it is.

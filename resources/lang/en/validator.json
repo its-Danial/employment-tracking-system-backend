@@ -29,7 +29,12 @@
       "cnicNumber.regex": "CNIC must look like 12345-1234567-1",
       "visaBelowPlaced": "This visa already has {placed} candidates, it can't hold fewer",
       "visaHasCandidates": "Candidates are placed on this visa, it can't be removed",
-      "confirmSubdomain": "Type the company's subdomain exactly to confirm"
+      "confirmSubdomain": "Type the company's subdomain exactly to confirm",
+      "paidByAgent": "This candidate is billed to their agent. Record the agent's payments on the agent's account",
+      "agentRequired": "Pick an agent to bill them",
+      "notAgentCandidate": "This candidate wasn't brought in by this agent",
+      "agentChargeNeedsAgent": "Only a candidate billed to their agent can put a charge on the agent",
+      "candidatePaysDirectly": "This candidate pays directly. Switch them to be billed to the agent first"
     },
     "fields": {
       "email": "Email",

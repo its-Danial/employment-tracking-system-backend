@@ -13,6 +13,7 @@ import { CandidateFactory } from '#database/factories/candidate_factory'
 import { ContractFactory } from '#database/factories/contract_factory'
 import { ContractVisaFactory } from '#database/factories/contract_visa_factory'
 import { UserFactory } from '#database/factories/user_factory'
+import type Agent from '#models/agent'
 import type Candidate from '#models/candidate'
 import Company from '#models/company'
 import type ContractVisa from '#models/contract_visa'
@@ -21,6 +22,7 @@ import Trade from '#models/trade'
 import type User from '#models/user'
 import type { RoleService } from '#services/role_service'
 import {
+  BILLED_TO,
   CANDIDATE_ACTIVITY,
   CANDIDATE_MEDICAL_STATUS,
   CANDIDATE_STAGE,
@@ -172,8 +174,13 @@ export async function fillWithSampleData(
       }
       candidate.agentUuid =
         faker.helpers.maybe(() => faker.helpers.arrayElement(agents).uuid, {
-          probability: 0.7,
+          probability: 0.8,
         }) ?? null
+      // Most of the money comes through agents, a few of their candidates pay directly
+      candidate.billedTo =
+        candidate.agentUuid && faker.datatype.boolean({ probability: 0.9 })
+          ? BILLED_TO.agent
+          : BILLED_TO.candidate
 
       // Only medically fit candidates are placed against a visa, within its quota
       if (candidate.medicalStatus !== CANDIDATE_MEDICAL_STATUS.fit) return
@@ -210,21 +217,32 @@ export async function fillWithSampleData(
   // Bulk insert: a few hundred rows per tenant would otherwise be one query each
   if (activityRows.length) await client.table('candidate_activities').multiInsert(activityRows)
 
-  const paymentRows = candidates.flatMap((candidate) =>
-    buildPayments(candidate).map((payment) => ({
-      tenant_uuid: tenantUuid,
-      candidate_uuid: candidate.uuid,
-      recorded_by_uuid: staff[Math.floor(Math.random() * staff.length)].uuid,
-      kind: payment.kind,
-      amount: payment.amount,
-      description: payment.description ?? null,
-      method: payment.method ?? null,
-      reference: payment.reference ?? null,
-      paid_on: payment.date.toSQLDate(),
-      created_at: payment.date.toJSDate(),
-      updated_at: payment.date.toJSDate(),
-    }))
-  )
+  const toRow = (entry: LedgerEntry) => ({
+    tenant_uuid: tenantUuid,
+    candidate_uuid: entry.candidateUuid ?? null,
+    agent_uuid: entry.agentUuid ?? null,
+    recorded_by_uuid: staff[Math.floor(Math.random() * staff.length)].uuid,
+    kind: entry.kind,
+    amount: entry.amount,
+    description: entry.description ?? null,
+    method: entry.method ?? null,
+    reference: entry.reference ?? null,
+    paid_on: entry.date.toSQLDate(),
+    due_on: entry.dueOn?.toSQLDate() ?? null,
+    created_at: entry.date.toJSDate(),
+    updated_at: entry.date.toJSDate(),
+  })
+  const paymentRows = candidates
+    .filter((candidate) => candidate.billedTo === BILLED_TO.candidate)
+    .flatMap((candidate) =>
+      buildPayments(candidate).map((entry) => toRow({ ...entry, candidateUuid: candidate.uuid }))
+    )
+  for (const agent of agents) {
+    const billed = candidates.filter(
+      (candidate) => candidate.agentUuid === agent.uuid && candidate.billedTo === BILLED_TO.agent
+    )
+    paymentRows.push(...buildAgentAccount(agent, billed).map(toRow))
+  }
   if (paymentRows.length) await client.table('candidate_payments').multiInsert(paymentRows)
 }
 
@@ -395,20 +413,91 @@ function buildActivities(candidate: Candidate) {
   return activities
 }
 
+type LedgerEntry = {
+  kind: PaymentKind
+  amount: number
+  date: DateTime
+  dueOn?: DateTime
+  description?: string
+  method?: PaymentMethod
+  reference?: string
+  candidateUuid?: Candidate['uuid']
+  agentUuid?: Agent['uuid']
+}
+
+/**
+ * An agent's account: their agreed fee and the medical fee for each candidate, then
+ * instalments. Some agents keep up, others fall behind, so overdue amounts show up.
+ */
+function buildAgentAccount(agent: Agent, candidates: Candidate[]) {
+  const today = DateTime.now()
+  const fee = agent.candidateFee ?? 150_000
+  const entries: LedgerEntry[] = []
+  // Payments are sized from these, so charges dated in the future are left out up front
+  const charge = (candidate: Candidate, amount: number, date: DateTime, description: string) =>
+    date <= today &&
+    entries.push({
+      kind: PAYMENT_KIND.charge,
+      amount,
+      date,
+      dueOn: date.plus({ days: agent.paymentTermsDays }),
+      description,
+      candidateUuid: candidate.uuid,
+      agentUuid: agent.uuid,
+    })
+  for (const candidate of candidates) {
+    charge(candidate, fee, candidate.createdAt, 'Service fee')
+    if (candidate.medicalDate) charge(candidate, 18_000, candidate.medicalDate, 'Medical fee')
+  }
+  const charged = entries.reduce((sum, entry) => sum + entry.amount, 0)
+  if (!charged) return entries
+
+  // How much of what they owe this agent has paid so far
+  const share = [0.95, 0.8, 0.6, 0.35][Math.floor(Math.random() * 4)]
+  let toPay = Math.round((charged * share) / 10_000) * 10_000
+  const first = entries.reduce((min, entry) => (entry.date < min ? entry.date : min), today)
+  const days = Math.max(1, Math.floor(today.diff(first, 'days').days))
+  const methods = [PAYMENT_METHOD.bankTransfer, PAYMENT_METHOD.cash, PAYMENT_METHOD.cheque]
+  for (let instalment = 1; toPay > 0; instalment++) {
+    const amount = Math.min(toPay, (3 + Math.floor(Math.random() * 6)) * 10_000 * 5)
+    const method = methods[Math.floor(Math.random() * methods.length)]
+    entries.push({
+      kind: PAYMENT_KIND.payment,
+      amount,
+      date: first.plus({ days: Math.min(days, Math.floor((days * instalment) / 8) + 5) }),
+      method,
+      reference:
+        method === PAYMENT_METHOD.cash
+          ? `R-${1000 + Math.floor(Math.random() * 9000)}`
+          : `TX-${Math.floor(100000 + Math.random() * 900000)}`,
+      agentUuid: agent.uuid,
+    })
+    toPay -= amount
+  }
+  // Money back for a candidate who failed their medical
+  const unfit = candidates.find(
+    (candidate) =>
+      candidate.medicalStatus === CANDIDATE_MEDICAL_STATUS.unfit && candidate.medicalDate
+  )
+  if (unfit && Math.random() < 0.5) {
+    entries.push({
+      kind: PAYMENT_KIND.refund,
+      amount: 50_000,
+      date: unfit.medicalDate!.plus({ days: 7 }),
+      method: PAYMENT_METHOD.bankTransfer,
+      description: `Refund for ${unfit.name}, failed medical`,
+      agentUuid: agent.uuid,
+    })
+  }
+  return entries.filter((entry) => entry.date <= today)
+}
+
 /**
  * A realistic ledger: a service fee agreed at registration, a medical fee once they've had
  * the medical, then instalments that grow as the candidate gets closer to flying.
  */
 function buildPayments(candidate: Candidate) {
-  type Entry = {
-    kind: PaymentKind
-    amount: number
-    date: DateTime
-    description?: string
-    method?: PaymentMethod
-    reference?: string
-  }
-  const entries: Entry[] = []
+  const entries: LedgerEntry[] = []
   const progress =
     CANDIDATE_STAGE_ORDER.indexOf(candidate.stage) / (CANDIDATE_STAGE_ORDER.length - 1)
   const serviceFee = (150 + Math.floor(Math.random() * 20) * 10) * 1000

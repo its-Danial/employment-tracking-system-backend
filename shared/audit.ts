@@ -29,6 +29,8 @@ export const AUDIT_ACTION = {
   agentCreated: 'agent.created',
   agentUpdated: 'agent.updated',
   agentDeleted: 'agent.deleted',
+  agentPaymentCreated: 'agent_payment.created',
+  agentPaymentDeleted: 'agent_payment.deleted',
   tradeCreated: 'trade.created',
   tradeUpdated: 'trade.updated',
   tradeDeleted: 'trade.deleted',
@@ -63,10 +65,11 @@ export type AuditSubject = ObjectValues<typeof AUDIT_SUBJECT>
 
 /**
  * The record an action is about. Documents and payments belong to a candidate, so they're
- * logged against the candidate. Sign-ins have none.
+ * logged against the candidate, and an agent's payments against the agent. Sign-ins have none.
  */
 export function auditSubjectOf(action: AuditAction): AuditSubject | null {
   const [prefix = ''] = action.split('.')
   if (prefix === 'document' || prefix === 'payment') return AUDIT_SUBJECT.candidate
+  if (prefix === 'agent_payment') return AUDIT_SUBJECT.agent
   return prefix in AUDIT_SUBJECT ? (prefix as AuditSubject) : null
 }

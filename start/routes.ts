@@ -216,6 +216,12 @@ router
         router
           .get('payments/totals', [PaymentsController, 'totals'])
           .use(middleware.can(PERMISSIONS.payments.view))
+        router
+          .get('payments/trends', [PaymentsController, 'trends'])
+          .use(middleware.can(PERMISSIONS.payments.view))
+        router
+          .get('payments/by-agent', [PaymentsController, 'collectedByAgent'])
+          .use(middleware.can(PERMISSIONS.payments.view))
         // Employers, contracts (with their visas) and agents
         router
           .get('companies', [CompaniesController, 'index'])
@@ -282,6 +288,22 @@ router
           .use([
             middleware.can(PERMISSIONS.agents.delete),
             middleware.audit(AUDIT_ACTION.agentDeleted),
+          ])
+        // An agent's account: what they've been charged for their candidates and their payments
+        router
+          .get('agents/:uuid/account', [AgentsController, 'account'])
+          .use(middleware.can([PERMISSIONS.agents.view, PERMISSIONS.payments.view]))
+        router
+          .post('agents/:uuid/payments', [AgentsController, 'recordPayment'])
+          .use([
+            middleware.can(PERMISSIONS.payments.create),
+            middleware.audit(AUDIT_ACTION.agentPaymentCreated),
+          ])
+        router
+          .delete('agents/:uuid/payments/:paymentUuid', [AgentsController, 'deletePayment'])
+          .use([
+            middleware.can(PERMISSIONS.payments.delete),
+            middleware.audit(AUDIT_ACTION.agentPaymentDeleted),
           ])
         // Activity log
         router

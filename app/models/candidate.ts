@@ -10,6 +10,7 @@ import CandidateDocument from '#models/candidate_document'
 import CandidatePayment from '#models/candidate_payment'
 import ContractVisa from '#models/contract_visa'
 import {
+  type BilledTo,
   CANDIDATE_MEDICAL_STATUS,
   CANDIDATE_STAGE,
   CANDIDATE_STEP,
@@ -33,6 +34,10 @@ export default class Candidate extends BaseTenantModel {
 
   @column()
   declare agentUuid: Agent['uuid'] | null
+
+  /** Who new charges go to, see BILLED_TO */
+  @column()
+  declare billedTo: BilledTo
 
   // Personal information
   @column()

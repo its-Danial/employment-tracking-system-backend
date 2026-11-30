@@ -1,7 +1,9 @@
 import vine from '@vinejs/vine'
 import { existingUuid, paginationRule } from '#validators/common_validator'
 
-export const listAgentsValidator = vine.compile(paginationRule(['name', 'createdAt'] as const))
+export const listAgentsValidator = vine.compile(
+  paginationRule(['name', 'createdAt', 'balance', 'overdue'] as const)
+)
 
 export const agentValidator = vine.compile(
   vine.object({
@@ -15,6 +17,8 @@ export const agentValidator = vine.compile(
       .optional(),
     notes: vine.string().trim().maxLength(2000).nullable().optional(),
     isActive: vine.boolean(),
+    candidateFee: vine.number().withoutDecimals().min(0).max(10_000_000).nullable().optional(),
+    paymentTermsDays: vine.number().withoutDecimals().min(0).max(365).optional(),
   })
 )
 

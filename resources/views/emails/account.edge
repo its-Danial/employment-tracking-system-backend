@@ -1,0 +1,160 @@
+<!doctype html>
+{{--
+  Account emails in the app's passport style: paper page, white card with a 1px border and no
+  shadow, the company colour as the cover band and button, one gold printed line.
+  Tables and inline styles only, so Outlook and Gmail render it the same.
+--}}
+<html lang="{{ lang }}" dir="{{ dir }}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
+    <title>{{ heading }}</title>
+  </head>
+  <body
+    style="margin: 0; padding: 0; background-color: #f6f7f4; font-family: 'Schibsted Grotesk', 'Segoe UI', Arial, 'Noto Naskh Arabic', sans-serif; color: #1a201d;"
+  >
+    {{-- Inbox preview line, hidden in the email itself --}}
+    <div style="display: none; max-height: 0; overflow: hidden; opacity: 0;">{{ body }}</div>
+
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      border="0"
+      bgcolor="#f6f7f4"
+      style="background-color: #f6f7f4;"
+    >
+      <tr>
+        <td align="center" style="padding: 32px 16px;">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            dir="{{ dir }}"
+            style="max-width: 560px;"
+          >
+            {{-- Company mark and name, like the app's sidebar --}}
+            <tr>
+              <td style="padding: 0 4px 16px;" align="{{ start }}">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td
+                      width="36"
+                      height="36"
+                      align="center"
+                      valign="middle"
+                      bgcolor="{{ color }}"
+                      style="width: 36px; height: 36px; border-radius: 6px; background-color: {{ color }}; color: {{ onColor }}; font-size: 14px; font-weight: bold; letter-spacing: 0.02em;"
+                    >
+                      {{ initials }}
+                    </td>
+                    <td
+                      style="padding-{{ start }}: 12px; font-size: 16px; font-weight: bold; color: #111613;"
+                    >
+                      {{ company }}
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            {{-- The card --}}
+            <tr>
+              <td
+                bgcolor="#ffffff"
+                style="background-color: #ffffff; border: 1px solid #dde2dc; border-radius: 12px; overflow: hidden;"
+              >
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  {{-- Cover band in the company colour, with the gold printed line under it --}}
+                  <tr>
+                    <td
+                      height="6"
+                      bgcolor="{{ color }}"
+                      style="height: 6px; line-height: 6px; font-size: 0; background-color: {{ color }}; border-radius: 11px 11px 0 0;"
+                    >
+                      &nbsp;
+                    </td>
+                  </tr>
+                  <tr>
+                    <td
+                      height="2"
+                      bgcolor="#b08a3e"
+                      style="height: 2px; line-height: 2px; font-size: 0; background-color: #b08a3e;"
+                    >
+                      &nbsp;
+                    </td>
+                  </tr>
+                  <tr>
+                    <td
+                      align="{{ start }}"
+                      style="padding: 32px 32px 28px; font-size: 16px; line-height: {{ lineHeight }}; text-align: {{ start }};"
+                    >
+                      <h1
+                        style="margin: 0 0 12px; font-size: 24px; line-height: 1.3; font-weight: bold; color: #111613;"
+                      >
+                        {{ heading }}
+                      </h1>
+                      <p style="margin: 0 0 28px; color: #1a201d;">{{ body }}</p>
+                      {{-- Bulletproof button: the cell carries the colour so Outlook shows it too --}}
+                      <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                        <tr>
+                          <td
+                            align="center"
+                            bgcolor="{{ color }}"
+                            style="border-radius: 6px; background-color: {{ color }};"
+                          >
+                            <a
+                              href="{{ link }}"
+                              target="_blank"
+                              style="display: inline-block; padding: 14px 28px; font-size: 16px; line-height: 20px; font-weight: bold; color: {{ onColor }}; text-decoration: none; border-radius: 6px;"
+                            >
+                              {{ action }}
+                            </a>
+                          </td>
+                        </tr>
+                      </table>
+
+                      <p style="margin: 28px 0 0; font-size: 14px; color: #57615a;">{{ note }}</p>
+                    </td>
+                  </tr>
+                  {{-- Plain link for when the button doesn't work, on the paper colour --}}
+                  <tr>
+                    <td
+                      bgcolor="#f6f7f4"
+                      align="{{ start }}"
+                      style="padding: 16px 32px 20px; background-color: #f6f7f4; border-top: 1px solid #dde2dc; border-radius: 0 0 11px 11px; font-size: 13px; line-height: {{ lineHeight }}; color: #57615a; text-align: {{ start }};"
+                    >
+                      {{ linkHint }}
+                      <br />
+                      <a
+                        href="{{ link }}"
+                        target="_blank"
+                        dir="ltr"
+                        style="color: #1a201d; text-decoration: underline; word-break: break-all;"
+                      >
+                        {{ link }}
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <tr>
+              <td
+                align="center"
+                style="padding: 20px 16px 0; font-size: 13px; line-height: {{ lineHeight }}; color: #57615a; text-align: center;"
+              >
+                {{ footer }}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

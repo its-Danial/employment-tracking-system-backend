@@ -43,6 +43,15 @@ services:
       DRIVE_DISK: fs
       PLATFORM_ADMIN_KEY: ${PLATFORM_ADMIN_KEY}
       MONITORING_SECRET: ${MONITORING_SECRET:-}
+      # Mail over SMTP (password reset, sign-up and welcome emails), set in .env
+      MAIL_MAILER: smtp
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-ETS}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?set MAIL_FROM_ADDRESS in .env}
+      SMTP_HOST: ${SMTP_HOST:?set the SMTP settings in .env}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      APP_FRONTEND_URL: ${APP_FRONTEND_URL:?set APP_FRONTEND_URL in .env}
     volumes:
       - storage:/app/storage
 

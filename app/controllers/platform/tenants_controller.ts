@@ -1,5 +1,7 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import Tenant from '#models/tenant'
+import { AccountService } from '#services/account_service'
 import { PlatformTenantService } from '#services/platform_tenant_service'
 import { TeamService } from '#services/team_service'
 import PlatformTenantTransformer from '#transformers/platform_tenant_transformer'
@@ -22,7 +24,8 @@ import {
 export default class TenantsController {
   constructor(
     protected platformTenantService: PlatformTenantService,
-    protected teamService: TeamService
+    protected teamService: TeamService,
+    protected accountService: AccountService
   ) {}
 
   async index({ serialize }: HttpContext) {
@@ -69,6 +72,7 @@ export default class TenantsController {
   async storeUser({ request, response, serialize }: HttpContext) {
     const { params, ...payload } = await request.validateUsing(createTenantUserValidator)
     const user = await this.teamService.createUser(params.uuid, payload)
+    await this.accountService.sendWelcome(user, await Tenant.findOrFail(params.uuid))
     response.status(201)
     return serialize(UserTransformer.transform(user))
   }

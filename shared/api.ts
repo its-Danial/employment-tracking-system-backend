@@ -36,6 +36,8 @@ export interface ApiFieldError {
 
 export interface ApiErrorResponse {
   message?: string
+  /** Set on errors the frontend reacts to, e.g. `E_EMAIL_NOT_VERIFIED` on login */
+  code?: string
   /** Present on validation errors (422) */
   errors?: ApiFieldError[]
 }

@@ -1,6 +1,7 @@
 import app from '@adonisjs/core/services/app'
 import testUtils from '@adonisjs/core/services/test_utils'
 import limiter from '@adonisjs/limiter/services/main'
+import mail from '@adonisjs/mail/services/main'
 import { apiClient } from '@japa/api-client'
 import { assert } from '@japa/assert'
 import { pluginAdonisJS } from '@japa/plugin-adonisjs'
@@ -37,6 +38,13 @@ export const configureSuite: Config['configureSuite'] = (suite) => {
   const clearRateLimits = () => limiter.clear(['memory'])
   suite.onTest((test) => test.setup(clearRateLimits))
   suite.onGroup((group) => group.each.setup(clearRateLimits))
+
+  // No test sends real email. A test that checks emails calls `mail.fake()` again for its own list.
+  const fakeMail = () => {
+    mail.fake()
+  }
+  suite.onTest((test) => test.setup(fakeMail))
+  suite.onGroup((group) => group.each.setup(fakeMail))
 
   if (['browser', 'functional', 'e2e'].includes(suite.name)) {
     return suite.setup(() => testUtils.httpServer().start())

@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
+import { AccountService } from '#services/account_service'
 import { TeamService } from '#services/team_service'
 import RoleTransformer from '#transformers/role_transformer'
 import UserTransformer from '#transformers/user_transformer'
@@ -14,7 +15,10 @@ import {
  */
 @inject()
 export default class UsersController {
-  constructor(protected teamService: TeamService) {}
+  constructor(
+    protected teamService: TeamService,
+    protected accountService: AccountService
+  ) {}
 
   async index({ tenant, serialize }: HttpContext) {
     return serialize(UserTransformer.transform(await this.teamService.listUsers(tenant.uuid)))
@@ -27,6 +31,7 @@ export default class UsersController {
   async store({ request, response, tenant, serialize }: HttpContext) {
     const payload = await request.validateUsing(createUserValidator)
     const user = await this.teamService.createUser(tenant.uuid, payload)
+    await this.accountService.sendWelcome(user, tenant)
     response.status(201)
     return serialize(UserTransformer.transform(user))
   }

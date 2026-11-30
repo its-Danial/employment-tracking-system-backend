@@ -14,7 +14,7 @@ import router from '@adonisjs/core/services/router'
 import { PERMISSIONS } from '#shared/permissions'
 import env from '#start/env'
 import { middleware } from '#start/kernel'
-import { authThrottle, platformThrottle, registerThrottle } from '#start/limiter'
+import { authThrottle, emailThrottle, platformThrottle, registerThrottle } from '#start/limiter'
 
 const HealthChecksController = () => import('#controllers/health_checks_controller')
 const AuthController = () => import('#controllers/auth_controller')
@@ -42,6 +42,14 @@ router
       .group(() => {
         router.post('register', [AuthController, 'register']).use([authThrottle, registerThrottle])
         router.post('login', [AuthController, 'login']).use(authThrottle)
+        router
+          .post('forgot-password', [AuthController, 'forgotPassword'])
+          .use([authThrottle, emailThrottle])
+        router.post('reset-password', [AuthController, 'resetPassword']).use(authThrottle)
+        router.post('verify-email', [AuthController, 'verifyEmail']).use(authThrottle)
+        router
+          .post('resend-verification', [AuthController, 'resendVerification'])
+          .use([authThrottle, emailThrottle])
         router
           .group(() => {
             router.get('me', [AuthController, 'me'])

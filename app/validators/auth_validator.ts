@@ -19,3 +19,26 @@ export const registerValidator = vine.compile(
     password: passwordRule,
   })
 )
+
+/** Forgot password and resending the verification email */
+export const emailOnlyValidator = vine.compile(
+  vine.object({
+    email: vine.string().trim().toLowerCase().email(),
+  })
+)
+
+/** The token from an emailed link */
+const linkToken = () => vine.string().trim().minLength(20).maxLength(100)
+
+export const resetPasswordValidator = vine.compile(
+  vine.object({
+    token: linkToken(),
+    password: passwordRule,
+  })
+)
+
+export const verifyEmailValidator = vine.compile(
+  vine.object({
+    token: linkToken(),
+  })
+)

@@ -2,23 +2,62 @@ import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import limiter from '@adonisjs/limiter/services/main'
 import User from '#models/user'
+import { AccountService } from '#services/account_service'
 import { UserService } from '#services/user_service'
 import type { SuccessResponse } from '#shared/api'
 import type { AuthSession } from '#shared/entities'
 import UserTransformer from '#transformers/user_transformer'
-import { loginValidator, registerValidator } from '#validators/auth_validator'
+import {
+  emailOnlyValidator,
+  loginValidator,
+  registerValidator,
+  resetPasswordValidator,
+  verifyEmailValidator,
+} from '#validators/auth_validator'
 
 @inject()
 export default class AuthController {
-  constructor(protected userService: UserService) {}
+  constructor(
+    protected userService: UserService,
+    protected accountService: AccountService
+  ) {}
 
   /**
-   * Self registered users get no role, so they can't see anything until an admin assigns one
+   * Self registered users get no role, so they can't see anything until an admin assigns one.
+   * They can log in once they've clicked the link in the verification email.
    */
-  async register({ request, response }: HttpContext) {
+  async register({ request, response, tenant }: HttpContext) {
     const payload = await request.validateUsing(registerValidator)
     const user = await this.userService.createUser(payload)
-    return response.created(await this.createSession(user))
+    await this.accountService.sendVerification(user, tenant)
+    return response.created()
+  }
+
+  /** Always 204, so the form can't be used to find which emails have accounts */
+  async forgotPassword({ request, response, tenant }: HttpContext) {
+    const { email } = await request.validateUsing(emailOnlyValidator)
+    await this.accountService.requestPasswordReset(tenant, email)
+    return response.noContent()
+  }
+
+  async resetPassword({ request, response }: HttpContext) {
+    const { token, password } = await request.validateUsing(resetPasswordValidator)
+    await this.accountService.resetPassword(token, password)
+    return response.noContent()
+  }
+
+  /** Confirms the email and logs the user in, so the link takes them straight into the app */
+  async verifyEmail({ request, response }: HttpContext) {
+    const { token } = await request.validateUsing(verifyEmailValidator)
+    const user = await this.accountService.verifyEmail(token)
+    return response.ok(await this.createSession(user))
+  }
+
+  /** Always 204, like forgot password */
+  async resendVerification({ request, response, tenant }: HttpContext) {
+    const { email } = await request.validateUsing(emailOnlyValidator)
+    await this.accountService.resendVerification(tenant, email)
+    return response.noContent()
   }
 
   /**
@@ -84,5 +123,4 @@ export default class AuthController {
   // - Logout all sessions for a User
   // - Logout all sessions for current Tenant
   // - Logout everywhere except current session
-  // - Password reset
 }

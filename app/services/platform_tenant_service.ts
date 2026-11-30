@@ -10,6 +10,7 @@ import {
 } from '#database/sample_data'
 import Tenant from '#models/tenant'
 import User from '#models/user'
+import { AccountService } from '#services/account_service'
 import { RoleService } from '#services/role_service'
 import { conflictError, fieldError } from '#utils/errors'
 import {
@@ -26,7 +27,10 @@ type TenantChanges = Omit<Infer<typeof updateTenantValidator>, 'params'>
  */
 @inject()
 export class PlatformTenantService {
-  constructor(protected roleService: RoleService) {}
+  constructor(
+    protected roleService: RoleService,
+    protected accountService: AccountService
+  ) {}
 
   /**
    * Newest first, with how many users each company has
@@ -68,6 +72,8 @@ export class PlatformTenantService {
       )
       return { tenant: created, roles: defaultRoles, adminUser: user }
     })
+
+    await this.accountService.sendWelcome(adminUser, tenant)
 
     // Sample data is loaded after the company exists, it takes a few seconds. If it fails the
     // company is removed again, so there's never a half-filled demo company.

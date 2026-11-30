@@ -1,0 +1,25 @@
+{
+  "reset_password": {
+    "subject": "Reset your {company} password",
+    "heading": "Reset your password",
+    "body": "Someone asked to reset the password for your {company} account. Choose a new one with the button below.",
+    "action": "Choose a new password",
+    "note": "The link works once and expires in 1 hour. If you didn't ask for this, ignore this email and your password stays the same."
+  },
+  "verify_email": {
+    "subject": "Confirm your email for {company}",
+    "heading": "Confirm your email",
+    "body": "Hi {name}, you signed up for {company}. Confirm this is your email address to finish and log in.",
+    "action": "Confirm email",
+    "note": "The link expires in 24 hours. If you didn't sign up, ignore this email."
+  },
+  "welcome": {
+    "subject": "You've been added to {company}",
+    "heading": "Welcome to {company}",
+    "body": "Hi {name}, an admin added you to {company}. Log in with this email address and the password they gave you.",
+    "action": "Log in",
+    "note": "Don't have the password? Use \"Forgot password\" on the login page to choose your own."
+  },
+  "linkHint": "Button not working? Copy this link into your browser:",
+  "footer": "Sent to {email} by {company}. You get this email because of your account there."
+}

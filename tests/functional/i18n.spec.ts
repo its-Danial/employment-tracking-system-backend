@@ -17,8 +17,8 @@ test.group('Translations', (group) => {
     const english = await login('en')
     const urdu = await login('ur')
 
-    english.assertBody({ message: 'Invalid email or password' })
-    urdu.assertBody({ message: 'ای میل یا پاس ورڈ غلط ہے' })
+    english.assertBodyContains({ message: 'Invalid email or password' })
+    urdu.assertBodyContains({ message: 'ای میل یا پاس ورڈ غلط ہے' })
   })
 
   test('validation messages are translated, including field names', async ({ client }) => {

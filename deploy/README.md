@@ -14,6 +14,9 @@ company, then use it at `http://<subdomain>.localhost:8080`.
 
 Back up `.env`. Its APP_KEY decrypts the stored passports and documents.
 
+Emails (password reset, sign-up, welcome) need the SMTP settings in `.env`, compose won't
+start without them. Resend's free tier works: verify the domain there, then use its SMTP details.
+
 ## On a server
 
 On any small Linux VM (Oracle Cloud's free tier works):

@@ -13,7 +13,8 @@ export class UserService {
    * Users without a role can log in but have no permissions until an admin assigns one
    */
   async createUser(payload: Infer<typeof registerValidator>) {
-    return User.create({ roleUuid: null, ...payload })
+    // Unverified until they click the link in the email AccountService sends
+    return User.create({ roleUuid: null, emailVerifiedAt: null, ...payload })
   }
 
   async getUserByEmail(email: User['email']) {
@@ -34,6 +35,10 @@ export class UserService {
     if (!(await user.verifyPassword(password))) throw new InvalidCredentialsException()
     if (!user.isActive) {
       throw new InvalidCredentialsException('errors.E_ACCOUNT_DISABLED')
+    }
+    // Only said after the right password, so it doesn't reveal which emails have accounts
+    if (!user.emailVerifiedAt) {
+      throw new InvalidCredentialsException('errors.E_EMAIL_NOT_VERIFIED')
     }
     await user.load('role')
     return user

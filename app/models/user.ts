@@ -34,6 +34,10 @@ export default class User extends compose(BaseTenantModel, AuthFinder) {
   @column()
   declare isActive: boolean
 
+  /** Null only for a self sign-up that hasn't clicked the link in the verification email */
+  @column.dateTime()
+  declare emailVerifiedAt: DateTime | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 

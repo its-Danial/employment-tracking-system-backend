@@ -7,9 +7,17 @@
 # Prefix for the containers, images and volumes, e.g. employment-tracking-system-api-1
 name: employment-tracking-system
 
+# Docker keeps container logs forever by default, which slowly fills a small server's disk
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '5'
+
 services:
   db:
     image: postgres:16-alpine
+    logging: *logging
     restart: unless-stopped
     environment:
       POSTGRES_USER: ets
@@ -25,6 +33,7 @@ services:
 
   api:
     build: ..
+    logging: *logging
     restart: unless-stopped
     depends_on:
       db:
@@ -57,6 +66,7 @@ services:
 
   web:
     build: ../../frontend
+    logging: *logging
     restart: unless-stopped
     depends_on: [api]
     ports:

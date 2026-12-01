@@ -41,8 +41,16 @@ A new company only needs its DNS record:
 
 ## Day to day
 
+From my Mac, after committing both repos. It builds the images here (the server has 1 GB of
+memory), backs up the server, copies the images over SSH and restarts the stack there:
+
 ```sh
-git -C ../../frontend pull && git -C .. pull && docker compose up -d --build   # update
+./deploy.sh ubuntu@<server> ~/.ssh/<key>
+```
+
+On the server, in `~/ets/deploy`:
+
+```sh
 docker compose logs -f api
 docker compose exec api node ace demo:reset <subdomain> --force                # demo companies only
 ```

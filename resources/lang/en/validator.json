@@ -34,7 +34,8 @@
       "agentRequired": "Pick an agent to bill them",
       "notAgentCandidate": "This candidate wasn't brought in by this agent",
       "agentChargeNeedsAgent": "Only a candidate billed to their agent can put a charge on the agent",
-      "candidatePaysDirectly": "This candidate pays directly. Switch them to be billed to the agent first"
+      "candidatePaysDirectly": "This candidate pays directly. Switch them to be billed to the agent first",
+      "storageFull": "This company's document storage is full ({quota}). Delete documents you no longer need, or ask us for more space"
     },
     "fields": {
       "email": "Email",

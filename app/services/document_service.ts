@@ -1,13 +1,24 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import type { MultipartFile } from '@adonisjs/core/bodyparser'
+import { HttpContext } from '@adonisjs/core/http'
 import drive from '@adonisjs/drive/services/main'
 import db from '@adonisjs/lucid/services/db'
 import type Candidate from '#models/candidate'
 import CandidateActivity from '#models/candidate_activity'
 import CandidateDocument from '#models/candidate_document'
+import type Tenant from '#models/tenant'
 import { CANDIDATE_ACTIVITY, type DocumentType } from '#shared/candidate'
+import { fieldError } from '#utils/errors'
 import { decryptFile, encryptFile } from '#utils/sensitive_data'
+
+const MB = 1024 * 1024
+
+/**
+ * Storage a company may fill with documents. Everything shares one small server disk (and its
+ * nightly backups), and demo logins are handed out to prospects, so demos get much less.
+ */
+export const STORAGE_QUOTA_MB = { company: 5 * 1024, demo: 100 } as const
 
 /**
  * Storing and serving candidate documents (passport scans etc.).
@@ -18,7 +29,16 @@ import { decryptFile, encryptFile } from '#utils/sensitive_data'
  * route that has checked the user's login, company and permission.
  */
 export class DocumentService {
-  async upload(candidate: Candidate, file: MultipartFile, type: DocumentType) {
+  async upload(tenant: Tenant, candidate: Candidate, file: MultipartFile, type: DocumentType) {
+    const quotaMb = tenant.isDemo ? STORAGE_QUOTA_MB.demo : STORAGE_QUOTA_MB.company
+    const usage = await CandidateDocument.query().sum('size_bytes as total').first()
+    const usedBytes = Number(usage?.$extras.total ?? 0)
+    if (usedBytes + file.size > quotaMb * MB) {
+      throw fieldError('file', 'storageFull', {
+        quota: quotaMb >= 1024 ? `${quotaMb / 1024} GB` : `${quotaMb} MB`,
+      })
+    }
+
     // Random file name: never trust or expose the uploaded name in the storage path
     const fileKey = `tenants/${candidate.tenantUuid}/candidates/${candidate.uuid}/${randomUUID()}.enc`
     await drive.use().put(fileKey, encryptFile(await readFile(file.tmpPath!)), {
@@ -31,6 +51,7 @@ export class DocumentService {
           {
             tenantUuid: candidate.tenantUuid,
             candidateUuid: candidate.uuid,
+            uploadedByUuid: HttpContext.get()?.auth.user?.uuid ?? null,
             type,
             fileKey,
             originalName: file.clientName,

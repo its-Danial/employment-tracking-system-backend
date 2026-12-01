@@ -4,7 +4,7 @@ import type Tenant from '#models/tenant'
 import type User from '#models/user'
 
 /** The account emails, each has its texts under `emails.<kind>` in resources/lang */
-export type AccountMailKind = 'reset_password' | 'verify_email' | 'welcome'
+export type AccountMailKind = 'reset_password' | 'welcome'
 
 /** Passport green, used when the company hasn't picked a colour */
 const DEFAULT_COLOR = '#0e4a3a'

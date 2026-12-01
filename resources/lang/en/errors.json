@@ -19,6 +19,5 @@
   "E_CONTRACT_IN_USE": "Candidates are placed on this contract's visas. Move them to another visa first.",
   "E_UNEXPECTED": "Something went wrong on the server. Try again, and if it keeps happening, contact support.",
   "E_TENANT_ACTIVE": "Deactivate this company before deleting it.",
-  "E_EMAIL_NOT_VERIFIED": "Confirm your email first. Use the link we emailed you when you signed up.",
   "E_INVALID_LINK": "This link has expired or was already used. Ask for a new one."
 }

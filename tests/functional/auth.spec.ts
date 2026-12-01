@@ -115,18 +115,36 @@ test.group('Auth', (group) => {
     response.assertStatus(404)
   })
 
-  test('self registration cannot assign a role', async ({ client, assert }) => {
-    const { roles } = await createTenant('acme')
+  test('there is no self sign-up, only admins add people', async ({ client, assert }) => {
+    await createTenant('acme')
 
     const response = await client.post('/auth/register').header('X-Tenant', 'acme').json({
-      fullName: 'Sneaky User',
-      email: 'sneaky@acme.test',
+      fullName: 'Someone',
+      email: 'someone@acme.test',
       password: 'Password@123',
-      roleUuid: roles.admin.uuid,
     })
 
-    response.assertStatus(201)
-    const user = await User.findByOrFail('email', 'sneaky@acme.test')
-    assert.isNull(user.roleUuid)
+    response.assertStatus(404)
+    assert.isNull(await User.findBy('email', 'someone@acme.test'))
+  })
+  test('many failed logins from different IPs lock the account for everyone', async ({
+    client,
+  }) => {
+    const { tenant, roles } = await createTenant('acme')
+    const user = await createUser(tenant, roles.admin, { email: 'target@acme.test' })
+    const login = (ip: string, password: string) =>
+      client
+        .post('/auth/login')
+        .header('X-Tenant', 'acme')
+        .header('X-Forwarded-For', ip)
+        .json({ email: user.email, password })
+
+    for (let attempt = 1; attempt <= 20; attempt++) {
+      const response = await login(`198.51.100.${attempt}`, 'WrongPassword1')
+      response.assertStatus(400)
+    }
+    const fromNewIp = await login('203.0.113.9', USER_FACTORY_PASSWORD)
+
+    fromNewIp.assertStatus(429)
   })
 })

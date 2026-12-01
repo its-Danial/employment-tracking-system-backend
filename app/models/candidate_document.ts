@@ -20,7 +20,7 @@ export default class CandidateDocument extends BaseTenantModel {
   @column()
   declare type: DocumentType
 
-  /** Location on the storage disk. Internal only, files are downloaded through signed URLs */
+  /** Location on the storage disk. Internal only, files are served by the download route */
   @column({ serializeAs: null })
   declare fileKey: string
 

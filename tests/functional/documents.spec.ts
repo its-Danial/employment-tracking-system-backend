@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,6 +8,7 @@ import db from '@adonisjs/lucid/services/db'
 import { test } from '@japa/runner'
 import { CandidateFactory } from '#database/factories/candidate_factory'
 import CandidateDocument from '#models/candidate_document'
+import { STORAGE_QUOTA_MB } from '#services/document_service'
 import { createTenant, createToken, createUser } from '#tests/helpers'
 
 // A real 1x1 PNG, the upload checks file contents, not just the extension
@@ -144,5 +146,64 @@ test.group('Sensitive fields', (group) => {
     assert.equal(byPassport.body().data[0].passportNumber, 'AB1234567')
     assert.lengthOf(byCnic.body().data, 1)
     assert.lengthOf(partial.body().data, 0)
+  })
+  test('only roles allowed to download scans get them, and the uploader is recorded', async ({
+    client,
+    assert,
+    cleanup,
+  }) => {
+    const { tenant, roles } = await createTenant('acme')
+    const candidate = await CandidateFactory.merge({ tenantUuid: tenant.uuid }).create()
+    const dataEntry = await createUser(tenant, roles.dataEntry)
+    const upload = await client
+      .post(`/candidates/${candidate.uuid}/documents`)
+      .header('X-Tenant', 'acme')
+      .bearerToken(await createToken(dataEntry))
+      .field('type', 'passport')
+      .file('file', await pngFile())
+    const [document] = upload.body().data.documents
+    const stored = await CandidateDocument.findOrFail(document.uuid)
+    cleanup(() => drive.use().delete(stored.fileKey))
+
+    const download = (token: string) =>
+      client
+        .get(`/candidates/${candidate.uuid}/documents/${document.uuid}/download`)
+        .header('X-Tenant', 'acme')
+        .bearerToken(token)
+    const viewer = await download(await createToken(await createUser(tenant, roles.viewer)))
+    const manager = await download(await createToken(await createUser(tenant, roles.manager)))
+
+    viewer.assertStatus(403)
+    manager.assertStatus(200)
+    assert.equal(stored.uploadedByUuid, dataEntry.uuid)
+  })
+
+  test('a full company storage refuses more uploads', async ({ client }) => {
+    const { tenant, roles } = await createTenant('demo')
+    tenant.isDemo = true
+    await tenant.save()
+    const candidate = await CandidateFactory.merge({ tenantUuid: tenant.uuid }).create()
+    // A record of an earlier upload that already fills the demo quota, no file needed
+    await db.table('candidate_documents').insert({
+      tenant_uuid: tenant.uuid,
+      candidate_uuid: candidate.uuid,
+      type: 'passport',
+      file_key: `test/${randomUUID()}.enc`,
+      original_name: 'big.pdf',
+      mime_type: 'application/pdf',
+      size_bytes: STORAGE_QUOTA_MB.demo * 1024 * 1024,
+      created_at: new Date(),
+      updated_at: new Date(),
+    })
+
+    const upload = await client
+      .post(`/candidates/${candidate.uuid}/documents`)
+      .header('X-Tenant', 'demo')
+      .bearerToken(await createToken(await createUser(tenant, roles.admin)))
+      .field('type', 'passport')
+      .file('file', await pngFile())
+
+    upload.assertStatus(422)
+    upload.assertBodyContains({ errors: [{ field: 'file', rule: 'storageFull' }] })
   })
 })

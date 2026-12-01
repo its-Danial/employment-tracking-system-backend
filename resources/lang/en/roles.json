@@ -6,6 +6,7 @@
   "canSee": "Can see {list}.",
   "onlyLook": "Can only look, not change anything.",
   "noMoney": "Can’t see money.",
+  "noScans": "Can’t download passport and ID scans.",
   "areas": {
     "candidates": "candidates",
     "contracts": "contracts",

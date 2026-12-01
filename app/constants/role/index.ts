@@ -47,10 +47,12 @@ export const DEFAULT_ROLES = {
       ...VIEW_PERMISSIONS.filter((permission) => !ADMINISTRATION_PERMISSIONS.includes(permission)),
       PERMISSIONS.candidates.create,
       PERMISSIONS.candidates.update,
+      PERMISSIONS.documents.download,
       PERMISSIONS.payments.create,
     ],
     isSystem: false,
   },
+  /** Sees candidates' details but can't download their passport and ID scans */
   viewer: {
     name: 'Viewer',
     permissions: VIEW_PERMISSIONS.filter(

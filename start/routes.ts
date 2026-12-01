@@ -15,7 +15,7 @@ import { AUDIT_ACTION } from '#shared/audit'
 import { PERMISSIONS } from '#shared/permissions'
 import env from '#start/env'
 import { middleware } from '#start/kernel'
-import { authThrottle, emailThrottle, platformThrottle, registerThrottle } from '#start/limiter'
+import { authThrottle, emailThrottle, platformThrottle, uploadThrottle } from '#start/limiter'
 
 const HealthChecksController = () => import('#controllers/health_checks_controller')
 const AuthController = () => import('#controllers/auth_controller')
@@ -42,16 +42,11 @@ router
     // Auth
     router
       .group(() => {
-        router.post('register', [AuthController, 'register']).use([authThrottle, registerThrottle])
         router.post('login', [AuthController, 'login']).use(authThrottle)
         router
           .post('forgot-password', [AuthController, 'forgotPassword'])
           .use([authThrottle, emailThrottle])
         router.post('reset-password', [AuthController, 'resetPassword']).use(authThrottle)
-        router.post('verify-email', [AuthController, 'verifyEmail']).use(authThrottle)
-        router
-          .post('resend-verification', [AuthController, 'resendVerification'])
-          .use([authThrottle, emailThrottle])
         router
           .group(() => {
             router.get('me', [AuthController, 'me'])
@@ -174,6 +169,7 @@ router
           .post('candidates/:uuid/documents', [CandidateDocumentsController, 'store'])
           .use([
             middleware.can(PERMISSIONS.candidates.update),
+            uploadThrottle,
             middleware.audit(AUDIT_ACTION.documentUploaded),
           ])
         router
@@ -182,7 +178,7 @@ router
             'download',
           ])
           .use([
-            middleware.can(PERMISSIONS.candidates.view),
+            middleware.can(PERMISSIONS.documents.download),
             middleware.audit(AUDIT_ACTION.documentDownloaded),
           ])
         router

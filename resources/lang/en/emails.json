@@ -6,13 +6,6 @@
     "action": "Choose a new password",
     "note": "The link works once and expires in 1 hour. If you didn't ask for this, ignore this email and your password stays the same."
   },
-  "verify_email": {
-    "subject": "Confirm your email for {company}",
-    "heading": "Confirm your email",
-    "body": "Hi {name}, you signed up for {company}. Confirm this is your email address to finish and log in.",
-    "action": "Confirm email",
-    "note": "The link expires in 24 hours. If you didn't sign up, ignore this email."
-  },
   "welcome": {
     "subject": "You've been added to {company}",
     "heading": "Welcome to {company}",

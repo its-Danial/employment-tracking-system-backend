@@ -13,10 +13,10 @@ export default class CandidateDocumentsController {
     protected candidateService: CandidateService
   ) {}
 
-  async store({ request, response, serialize }: HttpContext) {
+  async store({ request, response, serialize, tenant }: HttpContext) {
     const { params, type, file } = await request.validateUsing(uploadDocumentValidator)
     const candidate = await Candidate.findOrFail(params.uuid)
-    await this.documentService.upload(candidate, file, type)
+    await this.documentService.upload(tenant, candidate, file, type)
     response.status(201)
     return this.showCandidate(candidate.uuid, serialize)
   }

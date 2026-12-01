@@ -18,10 +18,14 @@ export const authThrottle = limiter.define('auth', () => {
 })
 
 /**
- * Stops one IP from creating accounts in bulk
+ * Document uploads, per user. Each one is encrypted in memory on a small server, and storage is
+ * shared by every company.
  */
-export const registerThrottle = limiter.define('register', () => {
-  return limiter.allowRequests(5).every('1 hour')
+export const uploadThrottle = limiter.define('upload', (ctx) => {
+  return limiter
+    .allowRequests(60)
+    .every('1 hour')
+    .usingKey(ctx.auth.user?.uuid ?? ctx.request.ip())
 })
 
 /** Endpoints that send emails */

@@ -23,6 +23,10 @@ const mailConfig = defineConfig({
       // Port 465 is TLS from the start, other ports upgrade with STARTTLS when offered
       secure: env.get('SMTP_PORT') === 465,
       auth: username && password ? { type: 'login', user: username, pass: password } : undefined,
+      // Nodemailer waits minutes by default, which keeps a dead connection in the queue
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 30_000,
     }),
   },
 })

@@ -1,6 +1,6 @@
 import vine from '@vinejs/vine'
 import { RESERVED_SUBDOMAINS } from '#shared/platform'
-import { existingUuid, passwordRule, uuid } from '#validators/common_validator'
+import { existingUuid, newPasswordRule, uuid } from '#validators/common_validator'
 
 const hexColorRule = vine.string().regex(/^#[\da-f]{6}$/i)
 
@@ -27,7 +27,7 @@ export const createTenantValidator = vine.compile(
     admin: vine.object({
       fullName: vine.string().trim().minLength(2).maxLength(100),
       email: vine.string().trim().toLowerCase().email(),
-      password: passwordRule,
+      password: newPasswordRule,
     }),
   })
 )
@@ -84,7 +84,7 @@ export const createTenantUserValidator = vine.compile(
     params: vine.object({ uuid: uuid() }),
     fullName: vine.string().trim().minLength(2).maxLength(100),
     email: vine.string().trim().toLowerCase().email(),
-    password: passwordRule,
+    password: newPasswordRule,
     roleUuid: uuid().nullable().optional(),
     isActive: vine.boolean().optional(),
   })
@@ -95,7 +95,7 @@ export const updateTenantUserValidator = vine.compile(
     params: vine.object({ uuid: uuid(), userUuid: uuid() }),
     fullName: vine.string().trim().minLength(2).maxLength(100).optional(),
     email: vine.string().trim().toLowerCase().email().optional(),
-    password: passwordRule.optional(),
+    password: newPasswordRule.optional(),
     roleUuid: uuid().nullable().optional(),
     isActive: vine.boolean().optional(),
   })

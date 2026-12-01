@@ -1,5 +1,5 @@
 import vine from '@vinejs/vine'
-import { existingUuid, passwordRule, uuid } from '#validators/common_validator'
+import { existingUuid, newPasswordRule, uuid } from '#validators/common_validator'
 
 /**
  * Users of one company. Email uniqueness and the role belonging to the company are checked by
@@ -8,7 +8,7 @@ import { existingUuid, passwordRule, uuid } from '#validators/common_validator'
 const userFields = {
   fullName: vine.string().trim().minLength(2).maxLength(100),
   email: vine.string().trim().toLowerCase().email(),
-  password: passwordRule,
+  password: newPasswordRule,
   roleUuid: uuid().nullable().optional(),
   isActive: vine.boolean().optional(),
 }
@@ -20,7 +20,7 @@ export const updateUserValidator = vine.compile(
     params: vine.object({ uuid: existingUuid('users') }),
     fullName: userFields.fullName.optional(),
     email: userFields.email.optional(),
-    password: passwordRule.optional(),
+    password: newPasswordRule.optional(),
     roleUuid: userFields.roleUuid,
     isActive: userFields.isActive,
   })

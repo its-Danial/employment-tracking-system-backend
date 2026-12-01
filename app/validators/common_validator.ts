@@ -1,7 +1,11 @@
 import type { UUID } from 'node:crypto'
 import vine from '@vinejs/vine'
 
+/** Logging in. Older accounts may still have an 8 character password. */
 export const passwordRule = vine.string().minLength(8).maxLength(100)
+
+/** Setting a password: a reset, a new user or a password change */
+export const newPasswordRule = vine.string().minLength(10).maxLength(100)
 
 /**
  * Any well formed uuid, typed as one. Use `existingUuid` when the record must exist in the

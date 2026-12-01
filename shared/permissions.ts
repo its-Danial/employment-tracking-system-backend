@@ -12,6 +12,8 @@ export const PERMISSIONS = {
     update: 'candidates.update',
     delete: 'candidates.delete',
   },
+  /** Passport, CNIC and other scans uploaded to a candidate */
+  documents: { download: 'documents.download' },
   contracts: {
     view: 'contracts.view',
     create: 'contracts.create',

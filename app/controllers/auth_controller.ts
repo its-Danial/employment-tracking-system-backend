@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { inject } from '@adonisjs/core'
 import type { HttpContext } from '@adonisjs/core/http'
 import limiter from '@adonisjs/limiter/services/main'
@@ -13,9 +14,7 @@ import UserTransformer from '#transformers/user_transformer'
 import {
   emailOnlyValidator,
   loginValidator,
-  registerValidator,
   resetPasswordValidator,
-  verifyEmailValidator,
 } from '#validators/auth_validator'
 
 @inject()
@@ -27,20 +26,12 @@ export default class AuthController {
   ) {}
 
   /**
-   * Self registered users get no role, so they can't see anything until an admin assigns one.
-   * They can log in once the email is verified.
+   * Always 204, so the form can't be used to find which emails have accounts. A real account
+   * does a little more database work, so every answer takes at least 300 ms to hide that too.
    */
-  async register({ request, response, tenant }: HttpContext) {
-    const payload = await request.validateUsing(registerValidator)
-    const user = await this.userService.createUser(payload)
-    await this.accountService.sendVerification(user, tenant)
-    return response.created()
-  }
-
-  /** Always 204, so the form can't be used to find which emails have accounts */
   async forgotPassword({ request, response, tenant }: HttpContext) {
     const { email } = await request.validateUsing(emailOnlyValidator)
-    await this.accountService.requestPasswordReset(tenant, email)
+    await Promise.all([this.accountService.requestPasswordReset(tenant, email), sleep(300)])
     return response.noContent()
   }
 
@@ -51,48 +42,43 @@ export default class AuthController {
     return response.noContent()
   }
 
-  /** Confirms the email and logs the user in */
-  async verifyEmail({ request, response }: HttpContext) {
-    const { token } = await request.validateUsing(verifyEmailValidator)
-    const user = await this.accountService.verifyEmail(token)
-    return response.ok(await this.createSession(user))
-  }
-
-  /** Always 204, like forgot password */
-  async resendVerification({ request, response, tenant }: HttpContext) {
-    const { email } = await request.validateUsing(emailOnlyValidator)
-    await this.accountService.resendVerification(tenant, email)
-    return response.noContent()
-  }
-
   /**
-   * 5 failed attempts for the same account from the same IP blocks it for 15 minutes.
-   * A successful login resets the counter.
+   * 5 failed attempts for the same account from the same IP block that IP for 15 minutes.
+   * 20 failed attempts from any number of IPs block the account for an hour, so spreading a
+   * password guess over many addresses doesn't get around the first limit.
+   * A successful login resets both counters.
    */
   async login({ request, response, tenant, i18n }: HttpContext) {
     const { email, password, rememberMe } = await request.validateUsing(loginValidator)
 
-    const loginLimiter = limiter.use({
-      requests: 5,
-      duration: '15 mins',
-      blockDuration: '15 mins',
-    })
-    const key = `login:${tenant.uuid}:${request.ip()}:${email}`
+    const perIp = limiter.use({ requests: 5, duration: '15 mins', blockDuration: '15 mins' })
+    const perAccount = limiter.use({ requests: 20, duration: '1 hour', blockDuration: '1 hour' })
+    const ipKey = `login:${tenant.uuid}:${request.ip()}:${email}`
+    const accountKey = `login-account:${tenant.uuid}:${email}`
 
-    const [throttleError, user] = await loginLimiter
-      .penalize(key, () => this.userService.verifyCredentials(email, password))
-      .catch(async (error) => {
-        await this.auditService.record(AUDIT_ACTION.loginFailed, { email })
-        throw error
-      })
-    if (throttleError) {
+    const tooManyAttempts = async (availableIn: number) => {
       await this.auditService.record(AUDIT_ACTION.loginFailed, { email })
-      const minutes = Math.ceil(throttleError.response.availableIn / 60)
-      return response.header('Retry-After', throttleError.response.availableIn).tooManyRequests({
+      const minutes = Math.ceil(availableIn / 60)
+      return response.header('Retry-After', availableIn).tooManyRequests({
         message: i18n.t('errors.E_TOO_MANY_LOGIN_ATTEMPTS', { minutes }),
       })
     }
 
+    if (await perAccount.isBlocked(accountKey)) {
+      return tooManyAttempts(await perAccount.availableIn(accountKey))
+    }
+
+    const [throttleError, user] = await perIp
+      .penalize(ipKey, () => this.userService.verifyCredentials(email, password))
+      .catch(async (error) => {
+        await this.auditService.record(AUDIT_ACTION.loginFailed, { email })
+        // Going over the limit throws and blocks the account, the next attempt sees the block
+        await perAccount.consume(accountKey).catch(() => {})
+        throw error
+      })
+    if (throttleError) return tooManyAttempts(throttleError.response.availableIn)
+
+    await perAccount.delete(accountKey)
     await this.auditService.record(AUDIT_ACTION.login, { user })
     return response.ok(await this.createSession(user, rememberMe ? '30 days' : '12 hours'))
   }

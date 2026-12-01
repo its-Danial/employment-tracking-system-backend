@@ -90,63 +90,6 @@ test.group('Account emails', (group) => {
     response.assertStatus(400)
   })
 
-  test('a sign-up confirms their email before they can log in', async ({ client, assert }) => {
-    const { mails } = mail.fake()
-    await createTenant('acme')
-    const account = { email: 'new@acme.test', password: 'Password@123' }
-
-    const register = await client
-      .post('/auth/register')
-      .header('X-Tenant', 'acme')
-      .json({ fullName: 'New Person', ...account })
-    register.assertStatus(201)
-
-    const blocked = await client.post('/auth/login').header('X-Tenant', 'acme').json(account)
-    blocked.assertStatus(400)
-    blocked.assertBodyContains({ code: 'E_EMAIL_NOT_VERIFIED' })
-
-    // Resending replaces the first link
-    await client.post('/auth/resend-verification').header('X-Tenant', 'acme').json(account)
-    const [first, second] = mails.queued() as AccountMail[]
-    assert.equal(second.kind, 'verify_email')
-    const stale = await client
-      .post('/auth/verify-email')
-      .header('X-Tenant', 'acme')
-      .json({ token: tokenFrom(first) })
-    stale.assertStatus(400)
-
-    const verify = await client
-      .post('/auth/verify-email')
-      .header('X-Tenant', 'acme')
-      .json({ token: tokenFrom(second) })
-    verify.assertStatus(200)
-    assert.exists(verify.body().data.token.value)
-
-    const login = await client.post('/auth/login').header('X-Tenant', 'acme').json(account)
-    login.assertStatus(200)
-  })
-
-  test('the same email can sign up at two companies, but only once at each', async ({ client }) => {
-    await createTenant('acme')
-    await createTenant('other')
-    const account = {
-      fullName: 'Same Person',
-      email: 'same@example.test',
-      password: 'Password@123',
-    }
-
-    const first = await client.post('/auth/register').header('X-Tenant', 'acme').json(account)
-    const otherCompany = await client
-      .post('/auth/register')
-      .header('X-Tenant', 'other')
-      .json(account)
-    const again = await client.post('/auth/register').header('X-Tenant', 'acme').json(account)
-
-    first.assertStatus(201)
-    otherCompany.assertStatus(201)
-    again.assertStatus(422)
-  })
-
   test('an admin adding someone sends a welcome email, but not in a demo company', async ({
     client,
     assert,

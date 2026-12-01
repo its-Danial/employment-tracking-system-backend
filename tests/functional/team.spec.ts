@@ -138,7 +138,7 @@ test.group('Team (company users)', (group) => {
     )
     assert.equal(
       english['Viewer'],
-      'Can only look, not change anything. Can see candidates, contracts, employers, agents, and trades. Can’t see money.'
+      'Can only look, not change anything. Can see candidates, contracts, employers, agents, and trades. Can’t see money. Can’t download passport and ID scans.'
     )
     assert.include(english['Data Entry'], 'Can add and change candidates and money.')
     assert.equal(urdu['Viewer'].split('۔')[0], 'صرف دیکھ سکتے ہیں، کچھ بدل نہیں سکتے')

@@ -54,5 +54,8 @@ export function describeRole(permissions: GrantedPermission[]) {
   if (!canChange.includes('payments') && !canSeeOnly.includes('payments')) {
     sentences.push(i18n.t('roles.noMoney'))
   }
+  if (granted.has(PERMISSIONS.candidates.view) && !granted.has(PERMISSIONS.documents.download)) {
+    sentences.push(i18n.t('roles.noScans'))
+  }
   return sentences.join(' ')
 }

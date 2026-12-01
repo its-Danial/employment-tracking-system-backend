@@ -1,4 +1,3 @@
-import { DateTime } from 'luxon'
 import { Exception } from '@adonisjs/core/exceptions'
 import { HttpContext } from '@adonisjs/core/http'
 import mail from '@adonisjs/mail/services/main'
@@ -9,7 +8,6 @@ import UserToken, { USER_TOKEN_TYPE } from '#models/user_token'
 import { companyLink } from '#utils/app_links'
 
 const RESET_VALID_FOR = { hours: 1 }
-const VERIFY_VALID_FOR = { hours: 24 }
 
 const invalidLink = () => {
   const message = HttpContext.get()?.i18n.t('errors.E_INVALID_LINK') ?? 'Invalid link'
@@ -17,8 +15,8 @@ const invalidLink = () => {
 }
 
 /**
- * Password reset, email verification and welcome emails. Sent with `sendLater`, so an unknown
- * email answers as fast as a real one.
+ * Password reset and welcome emails. Sent with `sendLater`, so the request doesn't wait on SMTP.
+ * Failed sends are logged from start/events.ts.
  */
 export class AccountService {
   /** Sends a reset link to an active user. Says nothing about whether the email exists. */
@@ -29,45 +27,18 @@ export class AccountService {
     await this.send(user, tenant, 'reset_password', '/auth/reset-password', token)
   }
 
-  /**
-   * Sets the new password and logs the user out everywhere. Also marks the email verified.
-   */
+  /** Sets the new password and logs the user out everywhere */
   async resetPassword(token: string, password: string) {
     const record = await UserToken.findValid(token, USER_TOKEN_TYPE.passwordReset)
     if (!record?.user.isActive) throw invalidLink()
 
     const user = record.user
     user.password = password
-    user.emailVerifiedAt ??= DateTime.now()
     await user.save()
     await record.delete()
     for (const accessToken of await User.accessTokens.all(user)) {
       await User.accessTokens.delete(user, accessToken.identifier)
     }
-    return user
-  }
-
-  async sendVerification(user: User, tenant: Tenant) {
-    const token = await UserToken.issue(user, USER_TOKEN_TYPE.emailVerification, VERIFY_VALID_FOR)
-    await this.send(user, tenant, 'verify_email', '/auth/verify-email', token)
-  }
-
-  /** Sends a new link if the email belongs to an unverified sign-up, otherwise does nothing */
-  async resendVerification(tenant: Tenant, email: string) {
-    const user = await User.findBy('email', email)
-    if (!user?.isActive || user.emailVerifiedAt) return
-    await this.sendVerification(user, tenant)
-  }
-
-  /** Marks the email verified and returns the user */
-  async verifyEmail(token: string) {
-    const record = await UserToken.findValid(token, USER_TOKEN_TYPE.emailVerification)
-    if (!record?.user.isActive) throw invalidLink()
-
-    const user = record.user
-    user.emailVerifiedAt = DateTime.now()
-    await user.save()
-    await record.delete()
     return user
   }
 

@@ -9,7 +9,6 @@ import type { ObjectValues } from '#shared/utils'
 
 export const USER_TOKEN_TYPE = {
   passwordReset: 'password_reset',
-  emailVerification: 'email_verification',
 } as const
 
 export type UserTokenType = ObjectValues<typeof USER_TOKEN_TYPE>

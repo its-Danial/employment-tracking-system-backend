@@ -5,7 +5,7 @@ import AccountMail, { type AccountMailKind } from '#mails/account_mail'
 import Tenant from '#models/tenant'
 import User from '#models/user'
 
-const KINDS: AccountMailKind[] = ['reset_password', 'verify_email', 'welcome']
+const KINDS: AccountMailKind[] = ['reset_password', 'welcome']
 const LOCALES = ['en', 'ur']
 
 /**

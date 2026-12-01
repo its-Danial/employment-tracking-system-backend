@@ -6,7 +6,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN node ace build
+# Tests and source maps aren't needed to run the app
+RUN node ace build && rm -rf build/tests && find build -name '*.map' -delete
 
 # Only the compiled app and production dependencies
 FROM node:24-alpine

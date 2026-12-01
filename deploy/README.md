@@ -57,16 +57,23 @@ docker compose exec api node ace demo:reset <subdomain> --force                #
 
 ## Backups
 
-`backup.sh` dumps the database and the `storage` volume into `~/ets/backups` and keeps 14
-days. On the server it runs from cron every night:
+`backup.sh` dumps the database into `~/ets/backups` (14 days) and copies new documents into
+`~/ets/backups/storage`, one copy that only grows. Server crontab:
 
 ```sh
 0 23 * * * $HOME/ets/deploy/backup.sh >> $HOME/ets/backups/backup.log 2>&1
+30 23 * * * cd $HOME/ets/deploy && docker compose exec -T api node ace prune >> $HOME/ets/backups/prune.log 2>&1
+*/5 * * * * docker ps -q --filter health=unhealthy | xargs -r docker restart >/dev/null
 ```
 
 `pull-backups.sh user@host [ssh key]` copies them to `backups/` next to the two repos on my Mac
-(30 days), daily from a LaunchAgent, so they survive losing the server. `.env` isn't in the
-backups, keep it in a password manager.
+(30 days), daily from a LaunchAgent, and shows a notification if the pull fails or the newest
+dump is over 36 hours old. `.env` isn't in the backups, keep it in a password manager.
 
-Restore: `docker compose exec -T db pg_restore -U ets -d ets --clean --if-exists --no-owner < db-<time>.dump`
-and untar `storage-<time>.tgz` into the `storage` volume.
+## Rebuilding the server
+
+1. New Ubuntu VM: 2 GB swap, Docker, then `scp` this folder and `.env` to `~/ets/deploy`.
+2. Restore the newest dump: `docker compose up -d db`, then
+   `docker compose exec -T db pg_restore -U ets -d ets --clean --if-exists --no-owner < db-<time>.dump`.
+3. Copy `backups/storage/` into the `employment-tracking-system_storage` volume (owner uid 1000).
+4. `./deploy.sh` from the Mac, then install `cloudflared` with the tunnel credentials and stop the old one.

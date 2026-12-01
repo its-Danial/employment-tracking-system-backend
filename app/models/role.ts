@@ -13,9 +13,6 @@ export default class Role extends BaseTenantModel {
   @column()
   declare name: string
 
-  @column()
-  declare description: string | null
-
   // jsonb is parsed by the pg driver on read, but has to be serialized on write
   @column({ prepare: (value: GrantedPermission[]) => JSON.stringify(value) })
   declare permissions: GrantedPermission[]

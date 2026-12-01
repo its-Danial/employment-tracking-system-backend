@@ -8,7 +8,6 @@ export const RoleFactory = factory
   .define(Role, async ({ faker }) => {
     return {
       name: faker.person.jobTitle(),
-      description: faker.lorem.sentence(),
       permissions: [],
       isSystem: false,
     }

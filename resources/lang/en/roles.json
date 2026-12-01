@@ -1,0 +1,21 @@
+{
+  "everything": "Can do everything, including adding people to the team and changing settings.",
+  "nothing": "Can log in, but can’t see anything.",
+  "canChange": "Can add and change {list}.",
+  "canAlsoSee": "Can also see {list}.",
+  "canSee": "Can see {list}.",
+  "onlyLook": "Can only look, not change anything.",
+  "noMoney": "Can’t see money.",
+  "areas": {
+    "candidates": "candidates",
+    "contracts": "contracts",
+    "companies": "employers",
+    "agents": "agents",
+    "trades": "trades",
+    "payments": "money",
+    "users": "the team",
+    "roles": "roles",
+    "settings": "company settings",
+    "audit": "the activity log"
+  }
+}

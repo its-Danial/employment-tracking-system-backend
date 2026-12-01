@@ -19,7 +19,6 @@ const ADMINISTRATION_PERMISSIONS: GrantedPermission[] = [
 
 interface DefaultRole {
   name: string
-  description: string
   permissions: GrantedPermission[]
   /** System roles can't be renamed or deleted, so a tenant can never lock itself out */
   isSystem: boolean
@@ -31,13 +30,11 @@ interface DefaultRole {
 export const DEFAULT_ROLES = {
   admin: {
     name: 'Admin',
-    description: 'Full access, including users, roles and company settings',
     permissions: [WILDCARD_PERMISSION],
     isSystem: true,
   },
   manager: {
     name: 'Manager',
-    description: 'Manages all recruitment data, can view users',
     permissions: [
       ...ALL_PERMISSIONS.filter((permission) => !ADMINISTRATION_PERMISSIONS.includes(permission)),
       PERMISSIONS.users.view,
@@ -46,7 +43,6 @@ export const DEFAULT_ROLES = {
   },
   dataEntry: {
     name: 'Data Entry',
-    description: 'Adds and updates candidates, views everything else',
     permissions: [
       ...VIEW_PERMISSIONS.filter((permission) => !ADMINISTRATION_PERMISSIONS.includes(permission)),
       PERMISSIONS.candidates.create,
@@ -57,7 +53,6 @@ export const DEFAULT_ROLES = {
   },
   viewer: {
     name: 'Viewer',
-    description: 'Read only access to recruitment data and reports, without payments',
     permissions: VIEW_PERMISSIONS.filter(
       (permission) =>
         !ADMINISTRATION_PERMISSIONS.includes(permission) && !MONEY_PERMISSIONS.includes(permission)

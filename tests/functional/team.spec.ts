@@ -113,4 +113,34 @@ test.group('Team (company users)', (group) => {
 
     response.assertStatus(403)
   })
+  test('each role says what it allows, in the requested language', async ({ client, assert }) => {
+    const { tenant, roles } = await createTenant('acme')
+    const token = await createToken(await createUser(tenant, roles.admin))
+    const fetchRoles = async (language: string) => {
+      const response = await client
+        .get('/users/roles')
+        .header('X-Tenant', 'acme')
+        .header('Accept-Language', language)
+        .bearerToken(token)
+      response.assertStatus(200)
+      const summaries = response
+        .body()
+        .data.map((role: { name: string; description: string }) => [role.name, role.description])
+      return Object.fromEntries(summaries)
+    }
+
+    const english = await fetchRoles('en')
+    const urdu = await fetchRoles('ur')
+
+    assert.equal(
+      english['Admin'],
+      'Can do everything, including adding people to the team and changing settings.'
+    )
+    assert.equal(
+      english['Viewer'],
+      'Can only look, not change anything. Can see candidates, contracts, employers, agents, and trades. Can’t see money.'
+    )
+    assert.include(english['Data Entry'], 'Can add and change candidates and money.')
+    assert.equal(urdu['Viewer'].split('۔')[0], 'صرف دیکھ سکتے ہیں، کچھ بدل نہیں سکتے')
+  })
 })

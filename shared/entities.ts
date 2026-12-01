@@ -46,7 +46,8 @@ export interface Tenant {
 export interface Role extends Timestamps {
   uuid: UUID
   name: string
-  description: string | null
+  /** What the role lets someone do, in plain sentences and the request's language */
+  description: string
   permissions: GrantedPermission[]
   isSystem: boolean
 }

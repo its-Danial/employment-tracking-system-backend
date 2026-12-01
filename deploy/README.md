@@ -29,7 +29,7 @@ Add each new company's host to `APP_HOSTS` and run `docker compose up -d web`.
 
 ## Behind a Cloudflare Tunnel (no open ports)
 
-How it runs now, on my laptop. `cloudflared` sends `*.<domain>` to `localhost:8080`, so in
+How it runs now, on a free Oracle VM. `cloudflared` sends `*.<domain>` to `localhost:8080`, so in
 `.env`:
 
 - `APP_HOSTS=http://localhost, http://*.localhost, http://*.<domain>` (plain http, Cloudflare does HTTPS)
@@ -45,7 +45,20 @@ A new company only needs its DNS record:
 git -C ../../frontend pull && git -C .. pull && docker compose up -d --build   # update
 docker compose logs -f api
 docker compose exec api node ace demo:reset <subdomain> --force                # demo companies only
-docker compose exec -T db pg_dump -U ets ets | gzip > ets-$(date +%F).sql.gz   # backup
 ```
 
-A full backup is the dump, the `storage` volume (documents) and `.env`.
+## Backups
+
+`backup.sh` dumps the database and the `storage` volume into `~/ets/backups` and keeps 14
+days. On the server it runs from cron every night:
+
+```sh
+0 23 * * * $HOME/ets/deploy/backup.sh >> $HOME/ets/backups/backup.log 2>&1
+```
+
+`pull-backups.sh user@host [ssh key]` copies them to `backups/` next to the two repos on my Mac
+(30 days), daily from a LaunchAgent, so they survive losing the server. `.env` isn't in the
+backups, keep it in a password manager.
+
+Restore: `docker compose exec -T db pg_restore -U ets -d ets --clean --if-exists --no-owner < db-<time>.dump`
+and untar `storage-<time>.tgz` into the `storage` volume.

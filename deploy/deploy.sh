@@ -14,6 +14,11 @@ frontend=$(cd "$deploy_dir/../../frontend" && pwd)
 
 remote() { ssh -i "$key" -o BatchMode=yes "$host" "$@"; }
 
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker isn't running on this Mac. Open Docker Desktop and run the deploy again." >&2
+  exit 1
+fi
+
 # Only committed code goes out, so the server always matches a commit
 for repo in "$backend" "$frontend"; do
   if [ -n "$(git -C "$repo" status --porcelain)" ]; then

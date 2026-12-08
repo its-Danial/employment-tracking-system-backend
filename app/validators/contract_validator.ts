@@ -30,6 +30,9 @@ const contractFields = (whereNot?: typeof excludeRouteRecord) => ({
   startDate: day().nullable().optional(),
   endDate: day().afterOrSameAs('startDate').nullable().optional(),
   note: vine.string().trim().maxLength(2000).nullable().optional(),
+  demandLetterDate: day().nullable().optional(),
+  permissionNumber: vine.string().trim().minLength(2).maxLength(50).nullable().optional(),
+  permissionDate: day().afterOrSameAs('demandLetterDate').nullable().optional(),
   /** One line per trade. A visa with a uuid is an existing one being edited. */
   visas: vine
     .array(

@@ -230,6 +230,10 @@ export interface Contract extends Timestamps {
   startDate: ISODateString | null
   endDate: ISODateString | null
   note: string | null
+  demandLetterDate: ISODateString | null
+  /** Protector of Emigrants (BE&OE) permission for the demand */
+  permissionNumber: string | null
+  permissionDate: ISODateString | null
   company: { uuid: UUID; name: string; country: string }
   visas: ContractVisa[]
 }

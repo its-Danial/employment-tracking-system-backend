@@ -32,6 +32,15 @@ export default class Contract extends BaseTenantModel {
   @column()
   declare note: string | null
 
+  @column.date()
+  declare demandLetterDate: DateTime | null
+
+  @column()
+  declare permissionNumber: string | null
+
+  @column.date()
+  declare permissionDate: DateTime | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 

@@ -33,6 +33,7 @@ export class ContractService {
       query.where((q) =>
         q
           .whereILike('contract_number', `%${search}%`)
+          .orWhereILike('permission_number', `%${search}%`)
           .orWhereILike('title', `%${search}%`)
           .orWhereHas('company', (company) => company.whereILike('name', `%${search}%`))
       )
@@ -50,12 +51,9 @@ export class ContractService {
       .firstOrFail()
   }
 
-  async createContract({ visas, startDate, endDate, ...data }: ContractData) {
+  async createContract({ visas, ...data }: ContractData) {
     const contract = await db.transaction(async (trx) => {
-      const created = await Contract.create(
-        { ...data, startDate: toDay(startDate), endDate: toDay(endDate) },
-        { client: trx }
-      )
+      const created = await Contract.create(this.contractFields(data), { client: trx })
       for (const visa of visas) {
         await ContractVisa.create(
           { ...this.visaFields(visa), contractUuid: created.uuid, allocatedVisas: 0 },
@@ -72,13 +70,13 @@ export class ContractService {
    * with candidates on it can't be removed or shrunk below its candidates.
    */
   async updateContract(contractUuid: Contract['uuid'], data: ContractData) {
-    const { visas, startDate, endDate, ...details } = data
+    const { visas, ...details } = data
     await db.transaction(async (trx) => {
       const contract = await Contract.query({ client: trx })
         .where('uuid', contractUuid)
         .forUpdate()
         .firstOrFail()
-      contract.merge({ ...details, startDate: toDay(startDate), endDate: toDay(endDate) })
+      contract.merge(this.contractFields(details))
       await contract.save()
 
       const existing = await ContractVisa.query({ client: trx })
@@ -145,6 +143,30 @@ export class ContractService {
       }
       await contract.delete()
     })
+  }
+
+  /**
+   * Saving is a full replace: a demand field left out is cleared, the same as the dates.
+   */
+  private contractFields({
+    startDate,
+    endDate,
+    demandLetterDate,
+    permissionNumber,
+    permissionDate,
+    ...data
+  }: Omit<ContractData, 'visas'>) {
+    if (permissionDate && !permissionNumber) {
+      throw fieldError('permissionNumber', 'permissionNumberRequired')
+    }
+    return {
+      ...data,
+      startDate: toDay(startDate),
+      endDate: toDay(endDate),
+      demandLetterDate: toDay(demandLetterDate),
+      permissionNumber: permissionNumber ?? null,
+      permissionDate: toDay(permissionDate),
+    }
   }
 
   private visaFields({ tradeUuid, visaNumber, totalVisas, note }: ContractData['visas'][number]) {

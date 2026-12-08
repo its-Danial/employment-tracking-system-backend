@@ -45,6 +45,9 @@ export class ContractTransformer extends BaseTransformer<ContractModel> {
       startDate: this.resource.startDate?.toISODate() ?? null,
       endDate: this.resource.endDate?.toISODate() ?? null,
       note: this.resource.note,
+      demandLetterDate: this.resource.demandLetterDate?.toISODate() ?? null,
+      permissionNumber: this.resource.permissionNumber,
+      permissionDate: this.resource.permissionDate?.toISODate() ?? null,
       company: { uuid: company.uuid, name: company.name, country: company.country },
       visas: this.resource.visas.map((visa) => ({
         uuid: visa.uuid,

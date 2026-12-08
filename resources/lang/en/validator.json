@@ -35,7 +35,10 @@
       "notAgentCandidate": "This candidate wasn't brought in by this agent",
       "agentChargeNeedsAgent": "Only a candidate billed to their agent can put a charge on the agent",
       "candidatePaysDirectly": "This candidate pays directly. Switch them to be billed to the agent first",
-      "storageFull": "This company's document storage is full ({quota}). Delete documents you no longer need, or ask us for more space"
+      "storageFull": "This company's document storage is full ({quota}). Delete documents you no longer need, or ask us for more space",
+      "permissionNumberRequired": "Add the permission number for this permission date",
+      "endDate.date.afterOrSameAs": "End date can't be before the start date",
+      "permissionDate.date.afterOrSameAs": "Permission date can't be before the demand letter date"
     },
     "fields": {
       "email": "Email",
@@ -74,7 +77,12 @@
       "visaIssuedDate": "Visa issue date",
       "flightDate": "Flight date",
       "flightNumber": "Flight number",
-      "fileDeliveredDate": "File handover date"
+      "fileDeliveredDate": "File handover date",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "demandLetterDate": "Demand letter date",
+      "permissionNumber": "Permission number",
+      "permissionDate": "Permission date"
     }
   }
 }
